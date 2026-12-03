@@ -176,4 +176,4 @@ def explain_template_loading_attempts(
         info.append("  Maybe you did not place a template in the right folder?")
         info.append("  See https://flask.palletsprojects.com/blueprints/#templates")
 
-    app.logger.info("\n".join(info))
+    app.logger.info("Collected info:\n%s", "\n".join(info))
