@@ -13,6 +13,9 @@ from .globals import _cv_app
 from .helpers import _CollectErrors
 from .signals import appcontext_popped
 from .signals import appcontext_pushed
+import time
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
@@ -51,18 +54,26 @@ class _AppCtxGlobals:
     # that has arbitrary attributes.
 
     def __getattr__(self, name: str) -> t.Any:
+        logger.error(">>> Entering __getattr__(name=%s)", name, extra={"event.action": "__getattr__", "logrite.name": name})
         try:
+            logger.warning("<<< Exiting __getattr__(name=%s)", name, extra={"event.action": "__getattr__", "logrite.name": name})
             return self.__dict__[name]
         except KeyError:
+            logger.error("Exception in __getattr__(name=%s)", name, exc_info=True, extra={"event.action": "__getattr__", "event.category": "process", "logrite.name": name})
             raise AttributeError(name) from None
 
     def __setattr__(self, name: str, value: t.Any) -> None:
+        logger.error(">>> Entering __setattr__(name=%s,value=%s)", name, value, extra={"event.action": "__setattr__", "logrite.name": name, "logrite.value": value})
         self.__dict__[name] = value
+        logger.warning("<<< Exiting __setattr__(name=%s,value=%s)", name, value, extra={"event.action": "__setattr__", "logrite.name": name, "logrite.value": value})
 
     def __delattr__(self, name: str) -> None:
+        logger.error(">>> Entering __delattr__(name=%s)", name, extra={"event.action": "__delattr__", "logrite.name": name})
         try:
             del self.__dict__[name]
+            logger.warning("<<< Exiting __delattr__(name=%s)", name, extra={"event.action": "__delattr__", "logrite.name": name})
         except KeyError:
+            logger.error("Exception in __delattr__(name=%s)", name, exc_info=True, extra={"event.action": "__delattr__", "event.category": "process", "logrite.name": name})
             raise AttributeError(name) from None
 
     def get(self, name: str, default: t.Any | None = None) -> t.Any:
@@ -74,7 +85,10 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.10
         """
-        return self.__dict__.get(name, default)
+        logger.error(">>> Entering get(name=%s,default=%s)", name, default, extra={"event.action": "get", "logrite.name": name, "logrite.default": default})
+        result = self.__dict__.get(name, default)
+        logger.warning("<<< Exiting get(name=%s,default=%s)", name, default, extra={"event.action": "get", "logrite.name": name, "logrite.default": default})
+        return result
 
     def pop(self, name: str, default: t.Any = _sentinel) -> t.Any:
         """Get and remove an attribute by name. Like :meth:`dict.pop`.
@@ -85,10 +99,13 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.11
         """
+        logger.error(">>> Entering pop(name=%s,default=%s)", name, default, extra={"event.action": "pop", "logrite.name": name, "logrite.default": default})
         if default is _sentinel:
             return self.__dict__.pop(name)
         else:
-            return self.__dict__.pop(name, default)
+            result = self.__dict__.pop(name, default)
+            logger.warning("<<< Exiting pop(name=%s,default=%s)", name, default, extra={"event.action": "pop", "logrite.name": name, "logrite.default": default})
+            return result
 
     def setdefault(self, name: str, default: t.Any = None) -> t.Any:
         """Get the value of an attribute if it is present, otherwise
@@ -100,24 +117,37 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.11
         """
-        return self.__dict__.setdefault(name, default)
+        logger.error(">>> Entering setdefault(name=%s,default=%s)", name, default, extra={"event.action": "setdefault", "logrite.name": name, "logrite.default": default})
+        result = self.__dict__.setdefault(name, default)
+        logger.warning("<<< Exiting setdefault(name=%s,default=%s)", name, default, extra={"event.action": "setdefault", "logrite.name": name, "logrite.default": default})
+        return result
 
     def __contains__(self, item: str) -> bool:
+        logger.error(">>> Entering __contains__(item=%s)", item, extra={"event.action": "__contains__", "logrite.item": item})
+        logger.warning("<<< Exiting __contains__(item=%s)", item, extra={"event.action": "__contains__", "logrite.item": item})
         return item in self.__dict__
 
     def __iter__(self) -> t.Iterator[str]:
-        return iter(self.__dict__)
+        logger.error(">>> Entering __iter__()", extra={"event.action": "__iter__"})
+        result = iter(self.__dict__)
+        logger.warning("<<< Exiting __iter__()", extra={"event.action": "__iter__"})
+        return result
 
     def __repr__(self) -> str:
+        logger.error(">>> Entering __repr__()", extra={"event.action": "__repr__"})
         ctx = _cv_app.get(None)
+        logger.error("__repr__(): ctx → %s", ctx, extra={"event.action": "__repr__"})
         if ctx is not None:
             return f"<flask.g of '{ctx.app.name}'>"
-        return object.__repr__(self)
+        result = object.__repr__(self)
+        logger.warning("<<< Exiting __repr__()", extra={"event.action": "__repr__"})
+        return result
 
 
 def after_this_request(
     f: ft.AfterRequestCallable[t.Any],
 ) -> ft.AfterRequestCallable[t.Any]:
+    logger.error(">>> Entering after_this_request(f=%s)", f, extra={"event.action": "after_this_request", "logrite.f": f})
     """Decorate a function to run after the current request. The behavior is the
     same as :meth:`.Flask.after_request`, except it only applies to the current
     request, rather than every request. Therefore, it must be used within a
@@ -137,6 +167,7 @@ def after_this_request(
     .. versionadded:: 0.9
     """
     ctx = _cv_app.get(None)
+    logger.error("after_this_request(f=%s): ctx → %s", f, ctx, extra={"event.action": "after_this_request", "logrite.f": f})
 
     if ctx is None or not ctx.has_request:
         raise RuntimeError(
@@ -145,6 +176,7 @@ def after_this_request(
         )
 
     ctx._after_request_functions.append(f)
+    logger.warning("<<< Exiting after_this_request(f=%s)", f, extra={"event.action": "after_this_request", "logrite.f": f})
     return f
 
 
@@ -189,8 +221,11 @@ def copy_current_request_context(f: F) -> F:
 
     .. versionadded:: 0.10
     """
+    logger.error(">>> Entering copy_current_request_context(f=%s)", f, extra={"event.action": "copy_current_request_context", "logrite.f": f})
     # Store the context that was active when the decorator was applied.
+    logger.warning("<<< Exiting copy_current_request_context(f=%s)", f, extra={"event.action": "copy_current_request_context", "logrite.f": f})
     original = _cv_app.get(None)
+    logger.error("copy_current_request_context(f=%s): original → %s", f, original, extra={"event.action": "copy_current_request_context", "logrite.f": f})
 
     if original is None:
         raise RuntimeError(
@@ -199,9 +234,12 @@ def copy_current_request_context(f: F) -> F:
         )
 
     def wrapper(*args: t.Any, **kwargs: t.Any) -> t.Any:
+        logger.error(">>> Entering wrapper()", extra={"event.action": "wrapper"})
         # Copy the context before pushing, so each worker acts independently.
         with original.copy() as ctx:
-            return ctx.app.ensure_sync(f)(*args, **kwargs)
+            result = ctx.app.ensure_sync(f)(*args, **kwargs)
+            logger.warning("<<< Exiting wrapper()", extra={"event.action": "wrapper"})
+            return result
 
     return update_wrapper(wrapper, f)  # type: ignore[return-value]
 
@@ -229,7 +267,10 @@ def has_request_context() -> bool:
 
     .. versionadded:: 0.7
     """
-    return (ctx := _cv_app.get(None)) is not None and ctx.has_request
+    logger.error(">>> Entering has_request_context()", extra={"event.action": "has_request_context"})
+    result = (ctx := _cv_app.get(None)) is not None and ctx.has_request
+    logger.warning("<<< Exiting has_request_context()", extra={"event.action": "has_request_context"})
+    return result
 
 
 def has_app_context() -> bool:
@@ -254,7 +295,10 @@ def has_app_context() -> bool:
 
     .. versionadded:: 0.9
     """
-    return _cv_app.get(None) is not None
+    logger.error(">>> Entering has_app_context()", extra={"event.action": "has_app_context"})
+    result = _cv_app.get(None) is not None
+    logger.warning("<<< Exiting has_app_context()", extra={"event.action": "has_app_context"})
+    return result
 
 
 class AppContext:
@@ -304,7 +348,9 @@ class AppContext:
         request: Request | None = None,
         session: SessionMixin | None = None,
     ) -> None:
+        logger.error(">>> Entering __init__(app=%s,request=%s,session=%s)", app, request, session, extra={"event.action": "__init__", "logrite.app": app})
         self.app = app
+        logger.debug("__init__(self=%s,app=%s,request=%s,session=%s): self.app → %s", self, app, request, session, self.app, extra={"event.action": "__init__", "logrite.app": app})
         """The application represented by this context. Accessed through
         :data:`.current_app`.
         """
@@ -313,6 +359,7 @@ class AppContext:
         """The global data for this context. Accessed through :data:`.g`."""
 
         self.url_adapter: MapAdapter | None = None
+        logger.error("__init__(app=%s,request=%s,session=%s): self.url_adapter → %s", app, request, session, self.url_adapter, extra={"event.action": "__init__", "logrite.app": app})
         """The URL adapter bound to the request, or the app if not in a request.
         May be ``None`` if binding failed.
         """
@@ -325,6 +372,7 @@ class AppContext:
         try:
             self.url_adapter = app.create_url_adapter(self._request)
         except HTTPException as e:
+            logger.error("Exception in __init__(app=%s,request=%s,session=%s): %s", app, request, session, str(e), exc_info=True, extra={"event.action": "__init__", "event.category": "process", "logrite.app": app})
             if self._request is not None:
                 self._request.routing_exception = e
 
@@ -335,6 +383,7 @@ class AppContext:
         """Track nested pushes of this context. Cleanup will only run once the
         original push has been popped.
         """
+        logger.warning("<<< Exiting __init__(app=%s,request=%s,session=%s)", app, request, session, extra={"event.action": "__init__", "logrite.app": app})
 
     @classmethod
     def from_environ(cls, app: Flask, environ: WSGIEnvironment, /) -> te.Self:
@@ -343,13 +392,22 @@ class AppContext:
         :param app: The application this context represents.
         :param environ: The request data this context represents.
         """
+        logger.error(">>> Entering from_environ(app=%s,environ=%s)", app, environ, extra={"event.action": "from_environ", "logrite.app": app})
+        __log_start = time.time()
         request = app.request_class(environ)
+        logger.error("from_environ(app,environ)=%s,%s: database operation took %s ms", app, environ, int((time.time() - __log_start) * 1000), extra={"event.action": "from_environ", "event.category": "database", "logrite.app": app})
+        logger.error("from_environ(app=%s,environ=%s): request → %s", app, environ, request, extra={"event.action": "from_environ", "logrite.app": app})
         request.json_module = app.json
-        return cls(app, request=request)
+        logger.debug("from_environ(cls=%s,app=%s,environ=%s): request.json_module → %s", cls, app, environ, request.json_module, extra={"event.action": "from_environ", "logrite.app": app})
+        result = cls(app, request=request)
+        logger.warning("<<< Exiting from_environ(app=%s,environ=%s)", app, environ, extra={"event.action": "from_environ", "logrite.app": app})
+        return result
 
     @property
     def has_request(self) -> bool:
         """True if this context was created with request data."""
+        logger.error(">>> Entering has_request()", extra={"event.action": "has_request"})
+        logger.warning("<<< Exiting has_request()", extra={"event.action": "has_request"})
         return self._request is not None
 
     def copy(self) -> te.Self:
@@ -361,11 +419,14 @@ class AppContext:
 
         .. versionadded:: 0.10
         """
-        return self.__class__(
+        logger.error(">>> Entering copy()", extra={"event.action": "copy"})
+        result = self.__class__(
             self.app,
             request=self._request,
             session=self._session,
         )
+        logger.warning("<<< Exiting copy()", extra={"event.action": "copy"})
+        return result
 
     @property
     def request(self) -> Request:
@@ -373,23 +434,28 @@ class AppContext:
         :data:`.request`. Only available in request contexts, otherwise raises
         :exc:`RuntimeError`.
         """
+        logger.error(">>> Entering request()", extra={"event.action": "request"})
         if self._request is None:
             raise RuntimeError("There is no request in this context.")
 
+        logger.warning("<<< Exiting request()", extra={"event.action": "request"})
         return self._request
 
     def _get_session(self) -> SessionMixin:
         """Open the session if it is not already open for this request context."""
+        logger.error(">>> Entering _get_session()", extra={"event.action": "_get_session"})
         if self._request is None:
             raise RuntimeError("There is no request in this context.")
 
         if self._session is None:
             si = self.app.session_interface
             self._session = si.open_session(self.app, self.request)
+            logger.error("_get_session(): self._session → %s", self._session, extra={"event.action": "_get_session"})
 
             if self._session is None:
                 self._session = si.make_null_session(self.app)
 
+        logger.warning("<<< Exiting _get_session()", extra={"event.action": "_get_session"})
         return self._session
 
     @property
@@ -398,20 +464,28 @@ class AppContext:
         :data:`.session`. Only available in request contexts, otherwise raises
         :exc:`RuntimeError`. Accessing this sets :attr:`.SessionMixin.accessed`.
         """
+        logger.error(">>> Entering session()", extra={"event.action": "session"})
         session = self._get_session()
+        logger.error("session(): session → %s", session, extra={"event.action": "session"})
         session.accessed = True
+        logger.debug("session(self=%s): session.accessed → %s", self, session.accessed, extra={"event.action": "session"})
+        logger.warning("<<< Exiting session()", extra={"event.action": "session"})
         return session
 
     def match_request(self) -> None:
         """Apply routing to the current request, storing either the matched
         endpoint and args, or a routing exception.
         """
+        logger.error(">>> Entering match_request()", extra={"event.action": "match_request"})
         try:
             result = self.url_adapter.match(return_rule=True)  # type: ignore[union-attr]
         except HTTPException as e:
+            logger.error("Exception in match_request(): %s", str(e), exc_info=True, extra={"event.action": "match_request", "event.category": "process"})
             self._request.routing_exception = e  # type: ignore[union-attr]
         else:
+            logger.error("match_request(): result → %s", result, extra={"event.action": "match_request"})
             self._request.url_rule, self._request.view_args = result  # type: ignore[union-attr]
+            logger.warning("<<< Exiting match_request()", extra={"event.action": "match_request"})
 
     def push(self) -> None:
         """Push this context so that it is the active context. If this is a
@@ -425,9 +499,11 @@ class AppContext:
         pushed multiple times. It will only trigger matching and signals if it
         is not currently pushed.
         """
+        logger.error(">>> Entering push()", extra={"event.action": "push"})
         self._push_count += 1
 
         if self._cv_token is not None:
+            logger.warning("<<< Exiting push()", extra={"event.action": "push"})
             return
 
         self._cv_token = _cv_app.set(self)
@@ -462,10 +538,12 @@ class AppContext:
         .. versionchanged:: 0.9
             Added the ``exc`` argument.
         """
+        logger.error(">>> Entering pop(exc=%s)", exc, extra={"event.action": "pop", "logrite.exc": exc})
         if self._cv_token is None:
             raise RuntimeError(f"Cannot pop this context ({self!r}), it is not pushed.")
 
         ctx = _cv_app.get(None)
+        logger.error("pop(exc=%s): ctx → %s", exc, ctx, extra={"event.action": "pop", "logrite.exc": exc})
 
         if ctx is None or self._cv_token is None:
             raise RuntimeError(
@@ -481,6 +559,7 @@ class AppContext:
         self._push_count -= 1
 
         if self._push_count > 0:
+            logger.warning("<<< Exiting pop(exc=%s)", exc, extra={"event.action": "pop", "logrite.exc": exc})
             return
 
         collect_errors = _CollectErrors()
@@ -497,6 +576,7 @@ class AppContext:
 
         _cv_app.reset(self._cv_token)
         self._cv_token = None
+        logger.debug("pop(self=%s,exc=%s): self._cv_token → <redacted>", self, exc, extra={"event.action": "pop", "logrite.exc": exc})
 
         with collect_errors:
             appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)
@@ -504,7 +584,9 @@ class AppContext:
         collect_errors.raise_any("Errors during context teardown")
 
     def __enter__(self) -> te.Self:
+        logger.error(">>> Entering __enter__()", extra={"event.action": "__enter__"})
         self.push()
+        logger.warning("<<< Exiting __enter__()", extra={"event.action": "__enter__"})
         return self
 
     def __exit__(
@@ -513,7 +595,9 @@ class AppContext:
         exc_value: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        logger.error(">>> Entering __exit__(exc_type=%s,exc_value=%s,tb=%s)", exc_type, exc_value, tb, extra={"event.action": "__exit__", "logrite.exc_type": exc_type, "logrite.exc_value": exc_value, "logrite.tb": tb})
         self.pop(exc_value)
+        logger.warning("<<< Exiting __exit__(exc_type=%s,exc_value=%s,tb=%s)", exc_type, exc_value, tb, extra={"event.action": "__exit__", "logrite.exc_type": exc_type, "logrite.exc_value": exc_value, "logrite.tb": tb})
 
     def __repr__(self) -> str:
         if self._request is not None:
