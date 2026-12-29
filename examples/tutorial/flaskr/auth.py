@@ -12,6 +12,8 @@ from werkzeug.security import check_password_hash
 from werkzeug.security import generate_password_hash
 
 from .db import get_db
+import logging
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -69,6 +71,7 @@ def register():
                 )
                 db.commit()
             except db.IntegrityError:
+                logger.info("SOC2-AUDIT [SOC 2 TSC CC6.2] action=account.lifecycle outcome=failure actor=%s source=%s op=register reason=IntegrityError", (getattr(getattr(g, "user", None), "id", None) if g else None), (request.remote_addr if request else None), extra={"event.action": "account.lifecycle", "event.category": "iam", "event.outcome": "failure", "user.id": (getattr(getattr(g, "user", None), "id", None) if g else None), "source.ip": (request.remote_addr if request else None), "compliance.controls": ["LC-EVT-ACCOUNT-LIFECYCLE"]})
                 # The username was already taken, which caused the
                 # commit to fail. Show a validation error.
                 error = f"User {username} is already registered."
@@ -78,7 +81,9 @@ def register():
 
         flash(error)
 
-    return render_template("auth/register.html")
+    result = render_template("auth/register.html")
+    logger.info("SOC2-AUDIT [SOC 2 TSC CC6.2] action=account.lifecycle outcome=success actor=%s source=%s op=register", (getattr(getattr(g, "user", None), "id", None) if g else None), (request.remote_addr if request else None), extra={"event.action": "account.lifecycle", "event.category": "iam", "event.outcome": "success", "user.id": (getattr(getattr(g, "user", None), "id", None) if g else None), "source.ip": (request.remote_addr if request else None), "compliance.controls": ["LC-EVT-ACCOUNT-LIFECYCLE"]})
+    return result
 
 
 @bp.route("/login", methods=("GET", "POST"))
@@ -106,11 +111,15 @@ def login():
 
         flash(error)
 
-    return render_template("auth/login.html")
+    result = render_template("auth/login.html")
+    logger.info("SOC2-AUDIT [SOC 2 TSC CC6.1, CC6.2 (crosswalk: NIST IA-2 / AC-7)] action=auth.login outcome=success actor=%s source=%s op=login", (getattr(getattr(g, "user", None), "id", None) if g else None), (request.remote_addr if request else None), extra={"event.action": "auth.login", "event.category": "authentication", "event.outcome": "success", "user.id": (getattr(getattr(g, "user", None), "id", None) if g else None), "source.ip": (request.remote_addr if request else None), "compliance.controls": ["LC-EVT-AUTH-LOGIN"]})
+    return result
 
 
 @bp.route("/logout")
 def logout():
     """Clear the current session, including the stored user id."""
     session.clear()
-    return redirect(url_for("index"))
+    result = redirect(url_for("index"))
+    logger.info("SOC2-AUDIT [SOC 2 TSC CC6.1] action=session.end outcome=success actor=%s source=%s op=logout", (getattr(getattr(g, "user", None), "id", None) if g else None), (request.remote_addr if request else None), extra={"event.action": "session.end", "event.category": "session", "event.outcome": "success", "user.id": (getattr(getattr(g, "user", None), "id", None) if g else None), "source.ip": (request.remote_addr if request else None), "compliance.controls": ["LC-EVT-SESSION"]})
+    return result
