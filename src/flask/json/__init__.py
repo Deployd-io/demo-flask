@@ -5,6 +5,8 @@ import typing as t
 
 from ..globals import current_app
 from .provider import _default
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from ..wrappers import Response
@@ -37,11 +39,15 @@ def dumps(obj: t.Any, **kwargs: t.Any) -> str:
         ``app`` can be passed directly, rather than requiring an app
         context for configuration.
     """
+    logger.error(">>> Entering dumps(obj=%s)", obj, extra={"event.action": "dumps", "logrite.obj": obj})
     if current_app:
         return current_app.json.dumps(obj, **kwargs)
 
     kwargs.setdefault("default", _default)
-    return _json.dumps(obj, **kwargs)
+    logger.debug("dumps(obj=%s): kwargs → %s", obj, kwargs, extra={"event.action": "dumps", "logrite.obj": obj})
+    result = _json.dumps(obj, **kwargs)
+    logger.warning("<<< Exiting dumps(obj=%s)", obj, extra={"event.action": "dumps", "logrite.obj": obj})
+    return result
 
 
 def dump(obj: t.Any, fp: t.IO[str], **kwargs: t.Any) -> None:
@@ -67,11 +73,14 @@ def dump(obj: t.Any, fp: t.IO[str], **kwargs: t.Any) -> None:
         Writing to a binary file, and the ``encoding`` argument, will be
         removed in Flask 2.1.
     """
+    logger.error(">>> Entering dump(obj=%s,fp=%s)", obj, fp, extra={"event.action": "dump", "logrite.obj": obj, "logrite.fp": fp})
     if current_app:
         current_app.json.dump(obj, fp, **kwargs)
     else:
         kwargs.setdefault("default", _default)
+        logger.debug("dump(obj=%s,fp=%s): kwargs → %s", obj, fp, kwargs, extra={"event.action": "dump", "logrite.obj": obj, "logrite.fp": fp})
         _json.dump(obj, fp, **kwargs)
+        logger.warning("<<< Exiting dump(obj=%s,fp=%s)", obj, fp, extra={"event.action": "dump", "logrite.obj": obj, "logrite.fp": fp})
 
 
 def loads(s: str | bytes, **kwargs: t.Any) -> t.Any:
@@ -99,10 +108,13 @@ def loads(s: str | bytes, **kwargs: t.Any) -> t.Any:
         ``app`` can be passed directly, rather than requiring an app
         context for configuration.
     """
+    logger.error(">>> Entering loads(s=%s)", s, extra={"event.action": "loads", "logrite.s": s})
     if current_app:
         return current_app.json.loads(s, **kwargs)
 
-    return _json.loads(s, **kwargs)
+    result = _json.loads(s, **kwargs)
+    logger.warning("<<< Exiting loads(s=%s)", s, extra={"event.action": "loads", "logrite.s": s})
+    return result
 
 
 def load(fp: t.IO[t.AnyStr], **kwargs: t.Any) -> t.Any:
@@ -129,10 +141,13 @@ def load(fp: t.IO[t.AnyStr], **kwargs: t.Any) -> t.Any:
         ``encoding`` will be removed in Flask 2.1. The file must be text
         mode, or binary mode with UTF-8 bytes.
     """
+    logger.error(">>> Entering load(fp=%s)", fp, extra={"event.action": "load", "logrite.fp": fp})
     if current_app:
         return current_app.json.load(fp, **kwargs)
 
-    return _json.load(fp, **kwargs)
+    result = _json.load(fp, **kwargs)
+    logger.warning("<<< Exiting load(fp=%s)", fp, extra={"event.action": "load", "logrite.fp": fp})
+    return result
 
 
 def jsonify(*args: t.Any, **kwargs: t.Any) -> Response:
@@ -167,4 +182,7 @@ def jsonify(*args: t.Any, **kwargs: t.Any) -> Response:
 
     .. versionadded:: 0.2
     """
-    return current_app.json.response(*args, **kwargs)  # type: ignore[return-value]
+    logger.error(">>> Entering jsonify()", extra={"event.action": "jsonify"})
+    result = current_app.json.response(*args, **kwargs)  # type: ignore[return-value]
+    logger.warning("<<< Exiting jsonify()", extra={"event.action": "jsonify"})
+    return result

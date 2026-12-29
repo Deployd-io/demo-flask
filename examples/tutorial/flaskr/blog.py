@@ -9,6 +9,9 @@ from werkzeug.exceptions import abort
 
 from .auth import login_required
 from .db import get_db
+import time
+import logging
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("blog", __name__)
 
@@ -16,13 +19,19 @@ bp = Blueprint("blog", __name__)
 @bp.route("/")
 def index():
     """Show all the posts, most recent first."""
+    logger.error(">>> Entering index()", extra={"event.action": "index"})
+    __log_start = time.time()
     db = get_db()
     posts = db.execute(
         "SELECT p.id, title, body, created, author_id, username"
         " FROM post p JOIN user u ON p.author_id = u.id"
         " ORDER BY created DESC"
     ).fetchall()
-    return render_template("blog/index.html", posts=posts)
+    logger.error("index(): db → %s", db, extra={"event.action": "index"})
+    logger.error("index()=: query operation took %s ms", int((time.time() - __log_start) * 1000), extra={"event.action": "index", "event.category": "database"})
+    result = render_template("blog/index.html", posts=posts)
+    logger.warning("<<< Exiting index()", extra={"event.action": "index"})
+    return result
 
 
 def get_post(id, check_author=True):
@@ -37,6 +46,7 @@ def get_post(id, check_author=True):
     :raise 404: if a post with the given id doesn't exist
     :raise 403: if the current user isn't the author
     """
+    logger.error(">>> Entering get_post(id=%s,check_author=%s)", id, check_author, extra={"event.action": "get_post", "logrite.id": id, "logrite.check_author": check_author})
     post = (
         get_db()
         .execute(
@@ -54,6 +64,7 @@ def get_post(id, check_author=True):
     if check_author and post["author_id"] != g.user["id"]:
         abort(403)
 
+    logger.warning("<<< Exiting get_post(id=%s,check_author=%s)", id, check_author, extra={"event.action": "get_post", "logrite.id": id, "logrite.check_author": check_author})
     return post
 
 
@@ -61,18 +72,26 @@ def get_post(id, check_author=True):
 @login_required
 def create():
     """Create a new post for the current user."""
+    logger.error(">>> Entering create()", extra={"event.action": "create"})
     if request.method == "POST":
         title = request.form["title"]
+        logger.error("create(): title → %s", title, extra={"event.action": "create"})
         body = request.form["body"]
+        logger.error("create(): body → %s", body, extra={"event.action": "create"})
         error = None
+        logger.error("create(): error → %s", error, extra={"event.action": "create"})
 
         if not title:
             error = "Title is required."
 
         if error is not None:
+            __log_start = time.time()
             flash(error)
+            logger.error("create()=: database operation took %s ms", int((time.time() - __log_start) * 1000), extra={"event.action": "create", "event.category": "database"})
+            logger.error("create()=: save operation took %s ms", int((time.time() - __log_start) * 1000), extra={"event.action": "create", "event.category": "database"})
         else:
             db = get_db()
+            logger.error("create(): db → %s", db, extra={"event.action": "create"})
             db.execute(
                 "INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)",
                 (title, body, g.user["id"]),
@@ -80,34 +99,47 @@ def create():
             db.commit()
             return redirect(url_for("blog.index"))
 
-    return render_template("blog/create.html")
+    result = render_template("blog/create.html")
+    logger.warning("<<< Exiting create()", extra={"event.action": "create"})
+    return result
 
 
 @bp.route("/<int:id>/update", methods=("GET", "POST"))
 @login_required
 def update(id):
     """Update a post if the current user is the author."""
+    logger.error(">>> Entering update(id=%s)", id, extra={"event.action": "update", "logrite.id": id})
     post = get_post(id)
+    logger.error("update(id=%s): post → %s", id, post, extra={"event.action": "update", "logrite.id": id})
 
     if request.method == "POST":
         title = request.form["title"]
+        logger.error("update(id=%s): title → %s", id, title, extra={"event.action": "update", "logrite.id": id})
         body = request.form["body"]
+        logger.error("update(id=%s): body → %s", id, body, extra={"event.action": "update", "logrite.id": id})
         error = None
+        logger.error("update(id=%s): error → %s", id, error, extra={"event.action": "update", "logrite.id": id})
 
         if not title:
             error = "Title is required."
 
         if error is not None:
+            __log_start = time.time()
             flash(error)
+            logger.error("update(id)=%s: database operation took %s ms", id, int((time.time() - __log_start) * 1000), extra={"event.action": "update", "event.category": "database", "logrite.id": id})
+            logger.error("update(id)=%s: update operation took %s ms", id, int((time.time() - __log_start) * 1000), extra={"event.action": "update", "event.category": "database", "logrite.id": id})
         else:
             db = get_db()
+            logger.error("update(id=%s): db → %s", id, db, extra={"event.action": "update", "logrite.id": id})
             db.execute(
                 "UPDATE post SET title = ?, body = ? WHERE id = ?", (title, body, id)
             )
             db.commit()
             return redirect(url_for("blog.index"))
 
-    return render_template("blog/update.html", post=post)
+    result = render_template("blog/update.html", post=post)
+    logger.warning("<<< Exiting update(id=%s)", id, extra={"event.action": "update", "logrite.id": id})
+    return result
 
 
 @bp.route("/<int:id>/delete", methods=("POST",))
@@ -118,8 +150,14 @@ def delete(id):
     Ensures that the post exists and that the logged in user is the
     author of the post.
     """
+    logger.error(">>> Entering delete(id=%s)", id, extra={"event.action": "delete", "logrite.id": id})
+    __log_start = time.time()
     get_post(id)
     db = get_db()
+    logger.error("delete(id=%s): db → %s", id, db, extra={"event.action": "delete", "logrite.id": id})
     db.execute("DELETE FROM post WHERE id = ?", (id,))
+    logger.error("delete(id)=%s: delete operation took %s ms", id, int((time.time() - __log_start) * 1000), extra={"event.action": "delete", "event.category": "database", "logrite.id": id})
     db.commit()
-    return redirect(url_for("blog.index"))
+    result = redirect(url_for("blog.index"))
+    logger.warning("<<< Exiting delete(id=%s)", id, extra={"event.action": "delete", "logrite.id": id})
+    return result
