@@ -12,6 +12,8 @@ from werkzeug.security import check_password_hash
 from werkzeug.security import generate_password_hash
 
 from .db import get_db
+import logging
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -106,7 +108,9 @@ def login():
 
         flash(error)
 
-    return render_template("auth/login.html")
+    result = render_template("auth/login.html")
+    logger.info("GDPR-AUDIT [GDPR Art. 32] action=auth.login outcome=success actor=%s source=%s op=login", (getattr(getattr(g, "user", None), "id", None) if g else None), (request.remote_addr if request else None), extra={"event.action": "auth.login", "event.category": "authentication", "event.outcome": "success", "user.id": (getattr(getattr(g, "user", None), "id", None) if g else None), "source.ip": (request.remote_addr if request else None), "compliance.controls": ["LC-EVT-AUTH-LOGIN"]})
+    return result
 
 
 @bp.route("/logout")
