@@ -55,6 +55,8 @@ from werkzeug.http import parse_date
 
 from ..json import dumps
 from ..json import loads
+import logging
+logger = logging.getLogger(__name__)
 
 
 class JSONTag:
@@ -277,6 +279,7 @@ class TaggedJSONSerializer:
 
         if key:
             if not force and key in self.tags:
+                logger.info("PCI-AUDIT [PCI-DSS 4.0.1 Req. 10.2.1.5 / 8.2.4-8.2.6] action=account.lifecycle outcome=failure op=TaggedJSONSerializer.register reason=KeyError", extra={"event.action": "account.lifecycle", "event.category": "iam", "event.outcome": "failure", "compliance.controls": ["LC-EVT-ACCOUNT-LIFECYCLE"]})
                 raise KeyError(f"Tag '{key}' is already registered.")
 
             self.tags[key] = tag
@@ -285,6 +288,7 @@ class TaggedJSONSerializer:
             self.order.append(tag)
         else:
             self.order.insert(index, tag)
+            logger.info("PCI-AUDIT [PCI-DSS 4.0.1 Req. 10.2.1.5 / 8.2.4-8.2.6] action=account.lifecycle outcome=success op=TaggedJSONSerializer.register", extra={"event.action": "account.lifecycle", "event.category": "iam", "event.outcome": "success", "compliance.controls": ["LC-EVT-ACCOUNT-LIFECYCLE"]})
 
     def tag(self, value: t.Any) -> t.Any:
         """Convert a value to a tagged representation if necessary."""
