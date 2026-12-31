@@ -13,6 +13,8 @@ from .globals import _cv_app
 from .helpers import _CollectErrors
 from .signals import appcontext_popped
 from .signals import appcontext_pushed
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
@@ -51,18 +53,26 @@ class _AppCtxGlobals:
     # that has arbitrary attributes.
 
     def __getattr__(self, name: str) -> t.Any:
+        logger.debug(">>> Entering __getattr__(name=<%s>)", type(name).__name__, extra={"event.action": "__getattr__"})
         try:
+            logger.debug("<<< Exiting __getattr__(name=<%s>)", type(name).__name__, extra={"event.action": "__getattr__"})
             return self.__dict__[name]
         except KeyError:
+            logger.error("Exception in __getattr__(name=<%s>): KeyError", type(name).__name__, extra={"event.action": "__getattr__", "event.category": "process"})
             raise AttributeError(name) from None
 
     def __setattr__(self, name: str, value: t.Any) -> None:
+        logger.debug(">>> Entering __setattr__(name=<%s>,value=<%s>)", type(name).__name__, type(value).__name__, extra={"event.action": "__setattr__"})
         self.__dict__[name] = value
+        logger.debug("<<< Exiting __setattr__(name=<%s>,value=<%s>)", type(name).__name__, type(value).__name__, extra={"event.action": "__setattr__"})
 
     def __delattr__(self, name: str) -> None:
+        logger.debug(">>> Entering __delattr__(name=<%s>)", type(name).__name__, extra={"event.action": "__delattr__"})
         try:
             del self.__dict__[name]
+            logger.debug("<<< Exiting __delattr__(name=<%s>)", type(name).__name__, extra={"event.action": "__delattr__"})
         except KeyError:
+            logger.error("Exception in __delattr__(name=<%s>): KeyError", type(name).__name__, extra={"event.action": "__delattr__", "event.category": "process"})
             raise AttributeError(name) from None
 
     def get(self, name: str, default: t.Any | None = None) -> t.Any:
@@ -74,7 +84,10 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.10
         """
-        return self.__dict__.get(name, default)
+        logger.debug(">>> Entering get(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "get"})
+        result = self.__dict__.get(name, default)
+        logger.debug("<<< Exiting get(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "get"})
+        return result
 
     def pop(self, name: str, default: t.Any = _sentinel) -> t.Any:
         """Get and remove an attribute by name. Like :meth:`dict.pop`.
@@ -85,10 +98,13 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.11
         """
+        logger.debug(">>> Entering pop(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "pop"})
         if default is _sentinel:
             return self.__dict__.pop(name)
         else:
-            return self.__dict__.pop(name, default)
+            result = self.__dict__.pop(name, default)
+            logger.debug("<<< Exiting pop(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "pop"})
+            return result
 
     def setdefault(self, name: str, default: t.Any = None) -> t.Any:
         """Get the value of an attribute if it is present, otherwise
@@ -100,13 +116,21 @@ class _AppCtxGlobals:
 
         .. versionadded:: 0.11
         """
-        return self.__dict__.setdefault(name, default)
+        logger.debug(">>> Entering setdefault(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "setdefault"})
+        result = self.__dict__.setdefault(name, default)
+        logger.debug("<<< Exiting setdefault(name=<%s>,default=<%s>)", type(name).__name__, type(default).__name__, extra={"event.action": "setdefault"})
+        return result
 
     def __contains__(self, item: str) -> bool:
+        logger.debug(">>> Entering __contains__(item=<%s>)", type(item).__name__, extra={"event.action": "__contains__"})
+        logger.debug("<<< Exiting __contains__(item=<%s>)", type(item).__name__, extra={"event.action": "__contains__"})
         return item in self.__dict__
 
     def __iter__(self) -> t.Iterator[str]:
-        return iter(self.__dict__)
+        logger.debug(">>> Entering __iter__()", extra={"event.action": "__iter__"})
+        result = iter(self.__dict__)
+        logger.debug("<<< Exiting __iter__()", extra={"event.action": "__iter__"})
+        return result
 
     def __repr__(self) -> str:
         ctx = _cv_app.get(None)
@@ -118,6 +142,7 @@ class _AppCtxGlobals:
 def after_this_request(
     f: ft.AfterRequestCallable[t.Any],
 ) -> ft.AfterRequestCallable[t.Any]:
+    logger.debug(">>> Entering after_this_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_this_request"})
     """Decorate a function to run after the current request. The behavior is the
     same as :meth:`.Flask.after_request`, except it only applies to the current
     request, rather than every request. Therefore, it must be used within a
@@ -137,6 +162,7 @@ def after_this_request(
     .. versionadded:: 0.9
     """
     ctx = _cv_app.get(None)
+    logger.debug("after_this_request(f=<%s>): ctx → <%s>", type(f).__name__, type(ctx).__name__, extra={"event.action": "after_this_request"})
 
     if ctx is None or not ctx.has_request:
         raise RuntimeError(
@@ -145,6 +171,7 @@ def after_this_request(
         )
 
     ctx._after_request_functions.append(f)
+    logger.debug("<<< Exiting after_this_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_this_request"})
     return f
 
 
@@ -189,8 +216,11 @@ def copy_current_request_context(f: F) -> F:
 
     .. versionadded:: 0.10
     """
+    logger.debug(">>> Entering copy_current_request_context(f=<%s>)", type(f).__name__, extra={"event.action": "copy_current_request_context"})
     # Store the context that was active when the decorator was applied.
+    logger.debug("<<< Exiting copy_current_request_context(f=<%s>)", type(f).__name__, extra={"event.action": "copy_current_request_context"})
     original = _cv_app.get(None)
+    logger.debug("copy_current_request_context(f=<%s>): original → <%s>", type(f).__name__, type(original).__name__, extra={"event.action": "copy_current_request_context"})
 
     if original is None:
         raise RuntimeError(
@@ -199,9 +229,12 @@ def copy_current_request_context(f: F) -> F:
         )
 
     def wrapper(*args: t.Any, **kwargs: t.Any) -> t.Any:
+        logger.debug(">>> Entering wrapper()", extra={"event.action": "wrapper"})
         # Copy the context before pushing, so each worker acts independently.
         with original.copy() as ctx:
-            return ctx.app.ensure_sync(f)(*args, **kwargs)
+            result = ctx.app.ensure_sync(f)(*args, **kwargs)
+            logger.debug("<<< Exiting wrapper()", extra={"event.action": "wrapper"})
+            return result
 
     return update_wrapper(wrapper, f)  # type: ignore[return-value]
 
@@ -229,7 +262,10 @@ def has_request_context() -> bool:
 
     .. versionadded:: 0.7
     """
-    return (ctx := _cv_app.get(None)) is not None and ctx.has_request
+    logger.debug(">>> Entering has_request_context()", extra={"event.action": "has_request_context"})
+    result = (ctx := _cv_app.get(None)) is not None and ctx.has_request
+    logger.debug("<<< Exiting has_request_context()", extra={"event.action": "has_request_context"})
+    return result
 
 
 def has_app_context() -> bool:
@@ -254,7 +290,10 @@ def has_app_context() -> bool:
 
     .. versionadded:: 0.9
     """
-    return _cv_app.get(None) is not None
+    logger.debug(">>> Entering has_app_context()", extra={"event.action": "has_app_context"})
+    result = _cv_app.get(None) is not None
+    logger.debug("<<< Exiting has_app_context()", extra={"event.action": "has_app_context"})
+    return result
 
 
 class AppContext:
@@ -304,7 +343,9 @@ class AppContext:
         request: Request | None = None,
         session: SessionMixin | None = None,
     ) -> None:
+        logger.debug(">>> Entering __init__(app=<%s>,request=<%s>,session=<%s>)", type(app).__name__, type(request).__name__, type(session).__name__, extra={"event.action": "__init__"})
         self.app = app
+        logger.debug("__init__(app=<%s>,request=<%s>,session=<%s>): self.app → <%s>", type(app).__name__, type(request).__name__, type(session).__name__, type(app).__name__, extra={"event.action": "__init__"})
         """The application represented by this context. Accessed through
         :data:`.current_app`.
         """
@@ -313,6 +354,7 @@ class AppContext:
         """The global data for this context. Accessed through :data:`.g`."""
 
         self.url_adapter: MapAdapter | None = None
+        logger.debug("__init__(app=<%s>,request=<%s>,session=<%s>): self.url_adapter → <%s>", type(app).__name__, type(request).__name__, type(session).__name__, type(self.url_adapter).__name__, extra={"event.action": "__init__"})
         """The URL adapter bound to the request, or the app if not in a request.
         May be ``None`` if binding failed.
         """
@@ -325,6 +367,7 @@ class AppContext:
         try:
             self.url_adapter = app.create_url_adapter(self._request)
         except HTTPException as e:
+            logger.error("Exception in __init__(app=<%s>,request=<%s>,session=<%s>): <%s>", type(app).__name__, type(request).__name__, type(session).__name__, type(e).__name__, extra={"event.action": "__init__", "event.category": "process"})
             if self._request is not None:
                 self._request.routing_exception = e
 
@@ -335,6 +378,7 @@ class AppContext:
         """Track nested pushes of this context. Cleanup will only run once the
         original push has been popped.
         """
+        logger.debug("<<< Exiting __init__(app=<%s>,request=<%s>,session=<%s>)", type(app).__name__, type(request).__name__, type(session).__name__, extra={"event.action": "__init__"})
 
     @classmethod
     def from_environ(cls, app: Flask, environ: WSGIEnvironment, /) -> te.Self:
@@ -343,13 +387,20 @@ class AppContext:
         :param app: The application this context represents.
         :param environ: The request data this context represents.
         """
+        logger.debug(">>> Entering from_environ(app=<%s>,environ=<%s>)", type(app).__name__, type(environ).__name__, extra={"event.action": "from_environ"})
         request = app.request_class(environ)
+        logger.debug("from_environ(app=<%s>,environ=<%s>): request → <%s>", type(app).__name__, type(environ).__name__, type(request).__name__, extra={"event.action": "from_environ"})
         request.json_module = app.json
-        return cls(app, request=request)
+        logger.debug("from_environ(app=<%s>,environ=<%s>): request.json_module → <%s>", type(app).__name__, type(environ).__name__, type(request.json_module).__name__, extra={"event.action": "from_environ"})
+        result = cls(app, request=request)
+        logger.debug("<<< Exiting from_environ(app=<%s>,environ=<%s>)", type(app).__name__, type(environ).__name__, extra={"event.action": "from_environ"})
+        return result
 
     @property
     def has_request(self) -> bool:
         """True if this context was created with request data."""
+        logger.debug(">>> Entering has_request()", extra={"event.action": "has_request"})
+        logger.debug("<<< Exiting has_request()", extra={"event.action": "has_request"})
         return self._request is not None
 
     def copy(self) -> te.Self:
@@ -361,11 +412,14 @@ class AppContext:
 
         .. versionadded:: 0.10
         """
-        return self.__class__(
+        logger.debug(">>> Entering copy()", extra={"event.action": "copy"})
+        result = self.__class__(
             self.app,
             request=self._request,
             session=self._session,
         )
+        logger.debug("<<< Exiting copy()", extra={"event.action": "copy"})
+        return result
 
     @property
     def request(self) -> Request:
@@ -380,16 +434,19 @@ class AppContext:
 
     def _get_session(self) -> SessionMixin:
         """Open the session if it is not already open for this request context."""
+        logger.debug(">>> Entering _get_session()", extra={"event.action": "_get_session"})
         if self._request is None:
             raise RuntimeError("There is no request in this context.")
 
         if self._session is None:
             si = self.app.session_interface
             self._session = si.open_session(self.app, self.request)
+            logger.debug("_get_session(): self._session → <%s>", type(self._session).__name__, extra={"event.action": "_get_session"})
 
             if self._session is None:
                 self._session = si.make_null_session(self.app)
 
+        logger.debug("<<< Exiting _get_session()", extra={"event.action": "_get_session"})
         return self._session
 
     @property
@@ -398,20 +455,28 @@ class AppContext:
         :data:`.session`. Only available in request contexts, otherwise raises
         :exc:`RuntimeError`. Accessing this sets :attr:`.SessionMixin.accessed`.
         """
+        logger.debug(">>> Entering session()", extra={"event.action": "session"})
         session = self._get_session()
+        logger.debug("session(): session → <%s>", type(session).__name__, extra={"event.action": "session"})
         session.accessed = True
+        logger.debug("session(): session.accessed → <%s>", type(session.accessed).__name__, extra={"event.action": "session"})
+        logger.debug("<<< Exiting session()", extra={"event.action": "session"})
         return session
 
     def match_request(self) -> None:
         """Apply routing to the current request, storing either the matched
         endpoint and args, or a routing exception.
         """
+        logger.debug(">>> Entering match_request()", extra={"event.action": "match_request"})
         try:
             result = self.url_adapter.match(return_rule=True)  # type: ignore[union-attr]
         except HTTPException as e:
+            logger.error("Exception in match_request(): <%s>", type(e).__name__, extra={"event.action": "match_request", "event.category": "process"})
             self._request.routing_exception = e  # type: ignore[union-attr]
         else:
+            logger.debug("match_request(): result → <%s>", type(result).__name__, extra={"event.action": "match_request"})
             self._request.url_rule, self._request.view_args = result  # type: ignore[union-attr]
+            logger.debug("<<< Exiting match_request()", extra={"event.action": "match_request"})
 
     def push(self) -> None:
         """Push this context so that it is the active context. If this is a
@@ -425,9 +490,11 @@ class AppContext:
         pushed multiple times. It will only trigger matching and signals if it
         is not currently pushed.
         """
+        logger.debug(">>> Entering push()", extra={"event.action": "push"})
         self._push_count += 1
 
         if self._cv_token is not None:
+            logger.debug("<<< Exiting push()", extra={"event.action": "push"})
             return
 
         self._cv_token = _cv_app.set(self)
@@ -462,10 +529,12 @@ class AppContext:
         .. versionchanged:: 0.9
             Added the ``exc`` argument.
         """
+        logger.debug(">>> Entering pop(exc=<%s>)", type(exc).__name__, extra={"event.action": "pop"})
         if self._cv_token is None:
             raise RuntimeError(f"Cannot pop this context ({self!r}), it is not pushed.")
 
         ctx = _cv_app.get(None)
+        logger.debug("pop(exc=<%s>): ctx → <%s>", type(exc).__name__, type(ctx).__name__, extra={"event.action": "pop"})
 
         if ctx is None or self._cv_token is None:
             raise RuntimeError(
@@ -481,6 +550,7 @@ class AppContext:
         self._push_count -= 1
 
         if self._push_count > 0:
+            logger.debug("<<< Exiting pop(exc=<%s>)", type(exc).__name__, extra={"event.action": "pop"})
             return
 
         collect_errors = _CollectErrors()
@@ -497,6 +567,7 @@ class AppContext:
 
         _cv_app.reset(self._cv_token)
         self._cv_token = None
+        logger.debug("pop(exc=<%s>): self._cv_token → <redacted>", type(exc).__name__, extra={"event.action": "pop"})
 
         with collect_errors:
             appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)
@@ -504,7 +575,9 @@ class AppContext:
         collect_errors.raise_any("Errors during context teardown")
 
     def __enter__(self) -> te.Self:
+        logger.debug(">>> Entering __enter__()", extra={"event.action": "__enter__"})
         self.push()
+        logger.debug("<<< Exiting __enter__()", extra={"event.action": "__enter__"})
         return self
 
     def __exit__(
@@ -513,7 +586,9 @@ class AppContext:
         exc_value: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        logger.debug(">>> Entering __exit__(exc_type=<%s>,exc_value=<%s>,tb=<%s>)", type(exc_type).__name__, type(exc_value).__name__, type(tb).__name__, extra={"event.action": "__exit__"})
         self.pop(exc_value)
+        logger.debug("<<< Exiting __exit__(exc_type=<%s>,exc_value=<%s>,tb=<%s>)", type(exc_type).__name__, type(exc_value).__name__, type(tb).__name__, extra={"event.action": "__exit__"})
 
     def __repr__(self) -> str:
         if self._request is not None:

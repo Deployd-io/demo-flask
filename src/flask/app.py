@@ -53,6 +53,8 @@ from .signals import request_tearing_down
 from .templating import Environment
 from .wrappers import Request
 from .wrappers import Response
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from _typeshed.wsgi import StartResponse
@@ -72,10 +74,13 @@ T_template_test = t.TypeVar("T_template_test", bound=ft.TemplateTestCallable)
 
 
 def _make_timedelta(value: timedelta | int | None) -> timedelta | None:
+    logger.debug(">>> Entering _make_timedelta(value=%s)", value, extra={"event.action": "_make_timedelta", "logrite.value": value})
     if value is None or isinstance(value, timedelta):
         return value
 
-    return timedelta(seconds=value)
+    result = timedelta(seconds=value)
+    logger.debug("<<< Exiting _make_timedelta(value=%s)", value, extra={"event.action": "_make_timedelta", "logrite.value": value})
+    return result
 
 
 F = t.TypeVar("F", bound=t.Callable[..., t.Any])
@@ -84,6 +89,7 @@ F = t.TypeVar("F", bound=t.Callable[..., t.Any])
 # Other methods may call the overridden method with the new ctx arg. Remove it
 # and call the method with the remaining args.
 def remove_ctx(f: F) -> F:
+    logger.debug(">>> Entering remove_ctx(f=<%s>)", type(f).__name__, extra={"event.action": "remove_ctx"})
     def wrapper(self: Flask, *args: t.Any, **kwargs: t.Any) -> t.Any:
         if args and isinstance(args[0], AppContext):
             args = args[1:]
@@ -96,13 +102,18 @@ def remove_ctx(f: F) -> F:
 # The overridden method may call super().base_method without the new ctx arg.
 # Add it to the args for the call.
 def add_ctx(f: F) -> F:
+    logger.debug(">>> Entering add_ctx(f=<%s>)", type(f).__name__, extra={"event.action": "add_ctx"})
     def wrapper(self: Flask, *args: t.Any, **kwargs: t.Any) -> t.Any:
+        logger.debug(">>> Entering wrapper()", extra={"event.action": "wrapper"})
         if not args:
             args = (app_ctx._get_current_object(),)
+            logger.debug("wrapper(): args → <%s>", type(args).__name__, extra={"event.action": "wrapper"})
         elif not isinstance(args[0], AppContext):
             args = (app_ctx._get_current_object(), *args)
 
-        return f(self, *args, **kwargs)
+        result = f(self, *args, **kwargs)
+        logger.debug("<<< Exiting wrapper()", extra={"event.action": "wrapper"})
+        return result
 
     return update_wrapper(wrapper, f)  # type: ignore[return-value]
 
@@ -253,6 +264,7 @@ class Flask(App):
     session_interface: SessionInterface = SecureCookieSessionInterface()
 
     def __init_subclass__(cls, **kwargs: t.Any) -> None:
+        logger.debug(">>> Entering __init_subclass__()", extra={"event.action": "__init_subclass__"})
         import warnings
 
         # These method signatures were updated to take a ctx param. Detect
@@ -273,6 +285,7 @@ class Flask(App):
             cls.do_teardown_appcontext,
         ):
             base_method = getattr(Flask, method.__name__)
+            logger.debug("__init_subclass__(): base_method → %s", base_method, extra={"event.action": "__init_subclass__"})
 
             if method is base_method:
                 # not overridden
@@ -280,8 +293,10 @@ class Flask(App):
 
             # get the second parameter (first is self)
             iter_params = iter(inspect.signature(method).parameters.values())
+            logger.debug("__init_subclass__(): iter_params → <%s>", type(iter_params).__name__, extra={"event.action": "__init_subclass__"})
             next(iter_params)
             param = next(iter_params, None)
+            logger.debug("__init_subclass__(): param → <%s>", type(param).__name__, extra={"event.action": "__init_subclass__"})
 
             # must have second parameter named ctx or annotated AppContext
             if param is None or not (
@@ -307,6 +322,7 @@ class Flask(App):
                 )
                 setattr(cls, method.__name__, remove_ctx(method))
                 setattr(Flask, method.__name__, add_ctx(base_method))
+                logger.debug("<<< Exiting __init_subclass__()", extra={"event.action": "__init_subclass__"})
 
     def __init__(
         self,
@@ -321,6 +337,7 @@ class Flask(App):
         instance_relative_config: bool = False,
         root_path: str | None = None,
     ):
+        logger.debug(">>> Entering __init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>)", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
         super().__init__(
             import_name=import_name,
             static_url_path=static_url_path,
@@ -339,6 +356,7 @@ class Flask(App):
         #: once the application has been discovered and blueprints have
         #: been registered.
         self.cli = cli.AppGroup()
+        logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.cli → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(self.cli).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         # Set the name of the Click group in case someone wants to add
         # the app's commands to another CLI tool.
@@ -356,12 +374,14 @@ class Flask(App):
             # Use a weakref to avoid creating a reference cycle between the app
             # and the view function (see #3761).
             self_ref = weakref.ref(self)
+            logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self_ref → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(self_ref).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
             self.add_url_rule(
                 f"{self.static_url_path}/<path:filename>",
                 endpoint="static",
                 host=static_host,
                 view_func=lambda **kw: self_ref().send_static_file(**kw),  # type: ignore
             )
+            logger.debug("<<< Exiting __init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>)", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
     def get_send_file_max_age(self, filename: str | None) -> int | None:
         """Used by :func:`send_file` to determine the ``max_age`` cache
@@ -380,7 +400,9 @@ class Flask(App):
 
         .. versionadded:: 0.9
         """
+        logger.debug(">>> Entering get_send_file_max_age(filename=<%s>)", type(filename).__name__, extra={"event.action": "get_send_file_max_age"})
         value = self.config["SEND_FILE_MAX_AGE_DEFAULT"]
+        logger.debug("get_send_file_max_age(filename=<%s>): value → <%s>", type(filename).__name__, type(value).__name__, extra={"event.action": "get_send_file_max_age"})
 
         if value is None:
             return None
@@ -388,6 +410,7 @@ class Flask(App):
         if isinstance(value, timedelta):
             return int(value.total_seconds())
 
+        logger.debug("<<< Exiting get_send_file_max_age(filename=<%s>)", type(filename).__name__, extra={"event.action": "get_send_file_max_age"})
         return value  # type: ignore[no-any-return]
 
     def send_static_file(self, filename: str) -> Response:
@@ -402,12 +425,15 @@ class Flask(App):
         .. versionadded:: 0.5
 
         """
+        logger.debug(">>> Entering send_static_file(filename=<%s>)", type(filename).__name__, extra={"event.action": "send_static_file"})
         if not self.has_static_folder:
             raise RuntimeError("'static_folder' must be set to serve static_files.")
 
         # send_file only knows to call get_send_file_max_age on the app,
         # call it here so it works for blueprints too.
+        logger.debug("<<< Exiting send_static_file(filename=<%s>)", type(filename).__name__, extra={"event.action": "send_static_file"})
         max_age = self.get_send_file_max_age(filename)
+        logger.debug("send_static_file(filename=<%s>): max_age → <%s>", type(filename).__name__, type(max_age).__name__, extra={"event.action": "send_static_file"})
         return send_from_directory(
             t.cast(str, self.static_folder), filename, max_age=max_age
         )
@@ -415,6 +441,7 @@ class Flask(App):
     def open_resource(
         self, resource: str, mode: str = "rb", encoding: str | None = None
     ) -> t.IO[t.AnyStr]:
+        logger.debug(">>> Entering open_resource(resource=<%s>,mode=<%s>,encoding=<%s>)", type(resource).__name__, type(mode).__name__, type(encoding).__name__, extra={"event.action": "open_resource"})
         """Open a resource file relative to :attr:`root_path` for reading.
 
         For example, if the file ``schema.sql`` is next to the file
@@ -439,15 +466,19 @@ class Flask(App):
             raise ValueError("Resources can only be opened for reading.")
 
         path = os.path.join(self.root_path, resource)
+        logger.debug("open_resource(resource=<%s>,mode=<%s>,encoding=<%s>): path → <%s>", type(resource).__name__, type(mode).__name__, type(encoding).__name__, type(path).__name__, extra={"event.action": "open_resource"})
 
         if mode == "rb":
             return open(path, mode)  # pyright: ignore
 
-        return open(path, mode, encoding=encoding)
+        result = open(path, mode, encoding=encoding)
+        logger.debug("<<< Exiting open_resource(resource=<%s>,mode=<%s>,encoding=<%s>)", type(resource).__name__, type(mode).__name__, type(encoding).__name__, extra={"event.action": "open_resource"})
+        return result
 
     def open_instance_resource(
         self, resource: str, mode: str = "rb", encoding: str | None = "utf-8"
     ) -> t.IO[t.AnyStr]:
+        logger.debug(">>> Entering open_instance_resource(resource=<%s>,mode=<%s>,encoding=<%s>)", type(resource).__name__, type(mode).__name__, type(encoding).__name__, extra={"event.action": "open_instance_resource"})
         """Open a resource file relative to the application's instance folder
         :attr:`instance_path`. Unlike :meth:`open_resource`, files in the
         instance folder can be opened for writing.
@@ -461,11 +492,14 @@ class Flask(App):
             Added the ``encoding`` parameter.
         """
         path = os.path.join(self.instance_path, resource)
+        logger.debug("open_instance_resource(resource=<%s>,mode=<%s>,encoding=<%s>): path → <%s>", type(resource).__name__, type(mode).__name__, type(encoding).__name__, type(path).__name__, extra={"event.action": "open_instance_resource"})
 
         if "b" in mode:
             return open(path, mode)
 
-        return open(path, mode, encoding=encoding)
+        result = open(path, mode, encoding=encoding)
+        logger.debug("<<< Exiting open_instance_resource(resource=<%s>,mode=<%s>,encoding=<%s>)", type(resource).__name__, type(mode).__name__, type(encoding).__name__, extra={"event.action": "open_instance_resource"})
+        return result
 
     def create_jinja_environment(self) -> Environment:
         """Create the Jinja environment based on :attr:`jinja_options`
@@ -479,7 +513,9 @@ class Flask(App):
 
         .. versionadded:: 0.5
         """
+        logger.debug(">>> Entering create_jinja_environment()", extra={"event.action": "create_jinja_environment"})
         options = dict(self.jinja_options)
+        logger.debug("create_jinja_environment(): options → <%s>", type(options).__name__, extra={"event.action": "create_jinja_environment"})
 
         if "autoescape" not in options:
             options["autoescape"] = self.select_jinja_autoescape
@@ -493,6 +529,7 @@ class Flask(App):
             options["auto_reload"] = auto_reload
 
         rv = self.jinja_environment(self, **options)
+        logger.debug("create_jinja_environment(): rv → <%s>", type(rv).__name__, extra={"event.action": "create_jinja_environment"})
         rv.globals.update(
             url_for=self.url_for,
             get_flashed_messages=get_flashed_messages,
@@ -505,6 +542,7 @@ class Flask(App):
             g=g,
         )
         rv.policies["json.dumps_function"] = self.json.dumps
+        logger.debug("<<< Exiting create_jinja_environment()", extra={"event.action": "create_jinja_environment"})
         return rv
 
     def create_url_adapter(self, request: Request | None) -> MapAdapter | None:
@@ -527,13 +565,16 @@ class Flask(App):
 
         .. versionadded:: 0.6
         """
+        logger.debug(">>> Entering create_url_adapter(request=<%s>)", type(request).__name__, extra={"event.action": "create_url_adapter"})
         if request is not None:
             if (trusted_hosts := self.config["TRUSTED_HOSTS"]) is not None:
                 request.trusted_hosts = trusted_hosts
+                logger.debug("create_url_adapter(request=<%s>): request.trusted_hosts → <%s>", type(request).__name__, type(request.trusted_hosts).__name__, extra={"event.action": "create_url_adapter"})
 
             # Check trusted_hosts here until bind_to_environ does.
             request.host = get_host(request.environ, request.trusted_hosts)  # pyright: ignore
             subdomain = None
+            logger.debug("create_url_adapter(request=<%s>): subdomain → <%s>", type(request).__name__, type(subdomain).__name__, extra={"event.action": "create_url_adapter"})
             server_name = self.config["SERVER_NAME"]
 
             if self.url_map.host_matching:
@@ -558,6 +599,7 @@ class Flask(App):
                 url_scheme=self.config["PREFERRED_URL_SCHEME"],
             )
 
+        logger.debug("<<< Exiting create_url_adapter(request=<%s>)", type(request).__name__, extra={"event.action": "create_url_adapter"})
         return None
 
     def raise_routing_exception(self, request: Request) -> t.NoReturn:
@@ -576,6 +618,7 @@ class Flask(App):
         :meta private:
         :internal:
         """
+        logger.debug(">>> Entering raise_routing_exception(request=<%s>)", type(request).__name__, extra={"event.action": "raise_routing_exception"})
         if (
             not self.debug
             or not isinstance(request.routing_exception, RequestRedirect)
@@ -586,11 +629,13 @@ class Flask(App):
 
         from .debughelpers import FormDataRoutingRedirect
 
+        logger.debug("<<< Exiting raise_routing_exception(request=<%s>)", type(request).__name__, extra={"event.action": "raise_routing_exception"})
         raise FormDataRoutingRedirect(request)
 
     def update_template_context(
         self, ctx: AppContext, context: dict[str, t.Any]
     ) -> None:
+        logger.debug(">>> Entering update_template_context(ctx=<%s>,context=<%s>)", type(ctx).__name__, type(context).__name__, extra={"event.action": "update_template_context"})
         """Update the template context with some commonly used variables.
         This injects request, session, config and g into the template
         context as well as everything template context processors want
@@ -602,6 +647,7 @@ class Flask(App):
                         to add extra variables.
         """
         names: t.Iterable[str | None] = (None,)
+        logger.debug("update_template_context(ctx=<%s>,context=<%s>): names → <%s>", type(ctx).__name__, type(context).__name__, type(names).__name__, extra={"event.action": "update_template_context"})
 
         # A template may be rendered outside a request context.
         if ctx.has_request:
@@ -610,6 +656,7 @@ class Flask(App):
         # The values passed to render_template take precedence. Keep a
         # copy to re-apply after all context functions.
         orig_ctx = context.copy()
+        logger.debug("update_template_context(ctx=<%s>,context=<%s>): orig_ctx → <%s>", type(ctx).__name__, type(context).__name__, type(orig_ctx).__name__, extra={"event.action": "update_template_context"})
 
         for name in names:
             if name in self.template_context_processors:
@@ -617,6 +664,7 @@ class Flask(App):
                     context.update(self.ensure_sync(func)())
 
         context.update(orig_ctx)
+        logger.debug("<<< Exiting update_template_context(ctx=<%s>,context=<%s>)", type(ctx).__name__, type(context).__name__, extra={"event.action": "update_template_context"})
 
     def make_shell_context(self) -> dict[str, t.Any]:
         """Returns the shell context for an interactive shell for this
@@ -625,9 +673,12 @@ class Flask(App):
 
         .. versionadded:: 0.11
         """
+        logger.debug(">>> Entering make_shell_context()", extra={"event.action": "make_shell_context"})
         rv = {"app": self, "g": g}
+        logger.debug("make_shell_context(): rv → <%s>", type(rv).__name__, extra={"event.action": "make_shell_context"})
         for processor in self.shell_context_processors:
             rv.update(processor())
+        logger.debug("<<< Exiting make_shell_context()", extra={"event.action": "make_shell_context"})
         return rv
 
     def run(
@@ -638,6 +689,7 @@ class Flask(App):
         load_dotenv: bool = True,
         **options: t.Any,
     ) -> None:
+        logger.debug(">>> Entering run(host=<%s>,port=%s,debug=%s,load_dotenv=%s)", type(host).__name__, port, debug, load_dotenv, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
         """Runs the application on a local development server.
 
         Do not use ``run()`` in a production setting. It is not intended to
@@ -693,7 +745,9 @@ class Flask(App):
             The default port is now picked from the ``SERVER_NAME``
             variable.
         """
+        logger.debug("run(host=<%s>,port=%s,debug=%s,load_dotenv=%s): debug → %s", type(host).__name__, port, debug, load_dotenv, debug, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
         # Ignore this call so that it doesn't start another server if
+        logger.error("Exception in run(host=<%s>,port=%s,debug=%s,load_dotenv=%s)", type(host).__name__, port, debug, load_dotenv, extra={"event.action": "run", "event.category": "process", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
         # the 'flask run' command is used.
         if os.environ.get("FLASK_RUN_FROM_CLI") == "true":
             if not is_running_from_reloader():
@@ -705,6 +759,7 @@ class Flask(App):
                     fg="red",
                 )
 
+            logger.debug("<<< Exiting run(host=<%s>,port=%s,debug=%s,load_dotenv=%s)", type(host).__name__, port, debug, load_dotenv, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
             return
 
         if get_load_dotenv(load_dotenv):
@@ -729,6 +784,7 @@ class Flask(App):
         if not host:
             if sn_host:
                 host = sn_host
+                logger.debug("run(host=<%s>,port=%s,debug=%s,load_dotenv=%s): host → <%s>", type(host).__name__, port, debug, load_dotenv, type(host).__name__, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
             else:
                 host = "127.0.0.1"
 
@@ -742,6 +798,7 @@ class Flask(App):
         options.setdefault("use_reloader", self.debug)
         options.setdefault("use_debugger", self.debug)
         options.setdefault("threaded", True)
+        logger.debug("run(host=<%s>,port=%s,debug=%s,load_dotenv=%s): options → <%s>", type(host).__name__, port, debug, load_dotenv, type(options).__name__, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
 
         cli.show_server_banner(self.debug, self.name)
 
@@ -754,6 +811,7 @@ class Flask(App):
             # reset normally.  This makes it possible to restart the server
             # without reloader and that stuff from an interactive shell.
             self._got_first_request = False
+            logger.debug("run(host=<%s>,port=%s,debug=%s,load_dotenv=%s): self._got_first_request → %s", type(host).__name__, port, debug, load_dotenv, False, extra={"event.action": "run", "logrite.port": port, "logrite.debug": debug, "logrite.load_dotenv": load_dotenv})
 
     def test_client(self, use_cookies: bool = True, **kwargs: t.Any) -> FlaskClient:
         """Creates a test client for this application.  For information
@@ -806,9 +864,11 @@ class Flask(App):
            Added `**kwargs` to support passing additional keyword arguments to
            the constructor of :attr:`test_client_class`.
         """
+        logger.debug(">>> Entering test_client(use_cookies=<redacted>)", extra={"event.action": "test_client"})
         cls = self.test_client_class
         if cls is None:
             from .testing import FlaskClient as cls
+            logger.debug("<<< Exiting test_client(use_cookies=<redacted>)", extra={"event.action": "test_client"})
         return cls(  # type: ignore
             self, self.response_class, use_cookies=use_cookies, **kwargs
         )
@@ -823,16 +883,20 @@ class Flask(App):
 
         .. versionadded:: 1.0
         """
+        logger.debug(">>> Entering test_cli_runner()", extra={"event.action": "test_cli_runner"})
         cls = self.test_cli_runner_class
 
         if cls is None:
             from .testing import FlaskCliRunner as cls
 
-        return cls(self, **kwargs)  # type: ignore
+        result = cls(self, **kwargs)  # type: ignore
+        logger.debug("<<< Exiting test_cli_runner()", extra={"event.action": "test_cli_runner"})
+        return result
 
     def handle_http_exception(
         self, ctx: AppContext, e: HTTPException
     ) -> HTTPException | ft.ResponseReturnValue:
+        logger.debug(">>> Entering handle_http_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_http_exception"})
         """Handles an HTTP exception.  By default this will invoke the
         registered error handlers and fall back to returning the
         exception as response.
@@ -863,11 +927,14 @@ class Flask(App):
         handler = self._find_error_handler(e, ctx.request.blueprints)
         if handler is None:
             return e
-        return self.ensure_sync(handler)(e)  # type: ignore[no-any-return]
+        result = self.ensure_sync(handler)(e)  # type: ignore[no-any-return]
+        logger.debug("<<< Exiting handle_http_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_http_exception"})
+        return result
 
     def handle_user_exception(
         self, ctx: AppContext, e: Exception
     ) -> HTTPException | ft.ResponseReturnValue:
+        logger.debug(">>> Entering handle_user_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_user_exception"})
         """This method is called whenever an exception occurs that
         should be handled. A special case is :class:`~werkzeug
         .exceptions.HTTPException` which is forwarded to the
@@ -886,6 +953,7 @@ class Flask(App):
             self.debug or self.config["TRAP_BAD_REQUEST_ERRORS"]
         ):
             e.show_exception = True
+            logger.debug("handle_user_exception(ctx=<%s>,e=<%s>): e.show_exception → <%s>", type(ctx).__name__, type(e).__name__, type(e.show_exception).__name__, extra={"event.action": "handle_user_exception"})
 
         if isinstance(e, HTTPException) and not self.trap_http_exception(e):
             return self.handle_http_exception(ctx, e)
@@ -895,7 +963,9 @@ class Flask(App):
         if handler is None:
             raise
 
-        return self.ensure_sync(handler)(e)  # type: ignore[no-any-return]
+        result = self.ensure_sync(handler)(e)  # type: ignore[no-any-return]
+        logger.debug("<<< Exiting handle_user_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_user_exception"})
+        return result
 
     def handle_exception(self, ctx: AppContext, e: Exception) -> Response:
         """Handle an exception that did not have an error handler
@@ -925,7 +995,9 @@ class Flask(App):
 
         .. versionadded:: 0.3
         """
+        logger.debug(">>> Entering handle_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_exception"})
         exc_info = sys.exc_info()
+        logger.debug("handle_exception(ctx=<%s>,e=<%s>): exc_info → <%s>", type(ctx).__name__, type(e).__name__, type(exc_info).__name__, extra={"event.action": "handle_exception"})
         got_request_exception.send(self, _async_wrapper=self.ensure_sync, exception=e)
         propagate = self.config["PROPAGATE_EXCEPTIONS"]
 
@@ -943,18 +1015,23 @@ class Flask(App):
         self.log_exception(ctx, exc_info)
         server_error: InternalServerError | ft.ResponseReturnValue
         server_error = InternalServerError(original_exception=e)
+        logger.debug("handle_exception(ctx=<%s>,e=<%s>): server_error → <%s>", type(ctx).__name__, type(e).__name__, type(server_error).__name__, extra={"event.action": "handle_exception"})
         handler = self._find_error_handler(server_error, ctx.request.blueprints)
+        logger.debug("handle_exception(ctx=<%s>,e=<%s>): handler → <%s>", type(ctx).__name__, type(e).__name__, type(handler).__name__, extra={"event.action": "handle_exception"})
 
         if handler is not None:
             server_error = self.ensure_sync(handler)(server_error)
 
-        return self.finalize_request(ctx, server_error, from_error_handler=True)
+        result = self.finalize_request(ctx, server_error, from_error_handler=True)
+        logger.debug("<<< Exiting handle_exception(ctx=<%s>,e=<%s>)", type(ctx).__name__, type(e).__name__, extra={"event.action": "handle_exception"})
+        return result
 
     def log_exception(
         self,
         ctx: AppContext,
         exc_info: tuple[type, BaseException, TracebackType] | tuple[None, None, None],
     ) -> None:
+        logger.debug(">>> Entering log_exception(ctx=<%s>,exc_info=<%s>)", type(ctx).__name__, type(exc_info).__name__, extra={"event.action": "log_exception"})
         """Logs an exception.  This is called by :meth:`handle_exception`
         if debugging is disabled and right before the handler is called.
         The default implementation logs the exception as error on the
@@ -965,6 +1042,7 @@ class Flask(App):
         self.logger.error(
             f"Exception on {ctx.request.path} [{ctx.request.method}]", exc_info=exc_info
         )
+        logger.debug("<<< Exiting log_exception(ctx=<%s>,exc_info=<%s>)", type(ctx).__name__, type(exc_info).__name__, extra={"event.action": "log_exception"})
 
     def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:
         """Does the request dispatching.  Matches the URL and returns the
@@ -976,6 +1054,7 @@ class Flask(App):
            This no longer does the exception handling, this code was
            moved to the new :meth:`full_dispatch_request`.
         """
+        logger.debug(">>> Entering dispatch_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "dispatch_request"})
         req = ctx.request
 
         if req.routing_exception is not None:
@@ -990,7 +1069,9 @@ class Flask(App):
             return self.make_default_options_response(ctx)
         # otherwise dispatch to the handler for that endpoint
         view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]
-        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+        result = self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+        logger.debug("<<< Exiting dispatch_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "dispatch_request"})
+        return result
 
     def full_dispatch_request(self, ctx: AppContext) -> Response:
         """Dispatches the request and on top of that performs request
@@ -999,6 +1080,7 @@ class Flask(App):
 
         .. versionadded:: 0.7
         """
+        logger.debug(">>> Entering full_dispatch_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "full_dispatch_request"})
         if not self._got_first_request and self.should_ignore_error is not None:
             import warnings
 
@@ -1011,15 +1093,20 @@ class Flask(App):
             )
 
         self._got_first_request = True
+        logger.debug("full_dispatch_request(ctx=<%s>): self._got_first_request → %s", type(ctx).__name__, True, extra={"event.action": "full_dispatch_request"})
 
         try:
             request_started.send(self, _async_wrapper=self.ensure_sync)
             rv = self.preprocess_request(ctx)
+            logger.debug("full_dispatch_request(ctx=<%s>): rv → <%s>", type(ctx).__name__, type(rv).__name__, extra={"event.action": "full_dispatch_request"})
             if rv is None:
                 rv = self.dispatch_request(ctx)
         except Exception as e:
+            logger.error("Exception in full_dispatch_request(ctx=<%s>): <%s>", type(ctx).__name__, type(e).__name__, extra={"event.action": "full_dispatch_request", "event.category": "process"})
             rv = self.handle_user_exception(ctx, e)
-        return self.finalize_request(ctx, rv)
+        result = self.finalize_request(ctx, rv)
+        logger.debug("<<< Exiting full_dispatch_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "full_dispatch_request"})
+        return result
 
     def finalize_request(
         self,
@@ -1027,6 +1114,7 @@ class Flask(App):
         rv: ft.ResponseReturnValue | HTTPException,
         from_error_handler: bool = False,
     ) -> Response:
+        logger.debug(">>> Entering finalize_request(ctx=<%s>,rv=<%s>,from_error_handler=%s)", type(ctx).__name__, type(rv).__name__, from_error_handler, extra={"event.action": "finalize_request", "logrite.from_error_handler": from_error_handler})
         """Given the return value from a view function this finalizes
         the request by converting it into a response and invoking the
         postprocessing functions.  This is invoked for both normal
@@ -1051,6 +1139,7 @@ class Flask(App):
             self.logger.exception(
                 "Request finalizing failed with an error while handling an error"
             )
+        logger.debug("<<< Exiting finalize_request(ctx=<%s>,rv=<%s>,from_error_handler=%s)", type(ctx).__name__, type(rv).__name__, from_error_handler, extra={"event.action": "finalize_request", "logrite.from_error_handler": from_error_handler})
         return response
 
     def make_default_options_response(self, ctx: AppContext) -> Response:
@@ -1060,9 +1149,13 @@ class Flask(App):
 
         .. versionadded:: 0.7
         """
+        logger.debug(">>> Entering make_default_options_response(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "make_default_options_response"})
         methods = ctx.url_adapter.allowed_methods()  # type: ignore[union-attr]
+        logger.debug("make_default_options_response(ctx=<%s>): methods → <%s>", type(ctx).__name__, type(methods).__name__, extra={"event.action": "make_default_options_response"})
         rv = self.response_class()
+        logger.debug("make_default_options_response(ctx=<%s>): rv → <%s>", type(ctx).__name__, type(rv).__name__, extra={"event.action": "make_default_options_response"})
         rv.allow.update(methods)
+        logger.debug("<<< Exiting make_default_options_response(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "make_default_options_response"})
         return rv
 
     def ensure_sync(self, func: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
@@ -1074,14 +1167,17 @@ class Flask(App):
 
         .. versionadded:: 2.0
         """
+        logger.debug(">>> Entering ensure_sync(func=<%s>)", type(func).__name__, extra={"event.action": "ensure_sync"})
         if iscoroutinefunction(func):
             return self.async_to_sync(func)
 
+        logger.debug("<<< Exiting ensure_sync(func=<%s>)", type(func).__name__, extra={"event.action": "ensure_sync"})
         return func
 
     def async_to_sync(
         self, func: t.Callable[..., t.Coroutine[t.Any, t.Any, t.Any]]
     ) -> t.Callable[..., t.Any]:
+        logger.debug(">>> Entering async_to_sync(func=<%s>)", type(func).__name__, extra={"event.action": "async_to_sync"})
         """Return a sync function that will run the coroutine function.
 
         .. code-block:: python
@@ -1096,11 +1192,14 @@ class Flask(App):
         try:
             from asgiref.sync import async_to_sync as asgiref_async_to_sync
         except ImportError:
+            logger.error("Exception in async_to_sync(func=<%s>): ImportError", type(func).__name__, extra={"event.action": "async_to_sync", "event.category": "process"})
             raise RuntimeError(
                 "Install Flask with the 'async' extra in order to use async views."
             ) from None
 
-        return asgiref_async_to_sync(func)
+        result = asgiref_async_to_sync(func)
+        logger.debug("<<< Exiting async_to_sync(func=<%s>)", type(func).__name__, extra={"event.action": "async_to_sync"})
+        return result
 
     def url_for(
         self,
@@ -1113,6 +1212,7 @@ class Flask(App):
         _external: bool | None = None,
         **values: t.Any,
     ) -> str:
+        logger.debug(">>> Entering url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s)", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
         """Generate a URL to the given endpoint with the given values.
 
         This is called by :func:`flask.url_for`, and can be called
@@ -1161,6 +1261,7 @@ class Flask(App):
         """
         if (ctx := _cv_app.get(None)) is not None and ctx.has_request:
             url_adapter = ctx.url_adapter
+            logger.debug("url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s): url_adapter → <%s>", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, type(url_adapter).__name__, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
             blueprint_name = ctx.request.blueprint
 
             # If the endpoint starts with "." and the request matches a
@@ -1213,6 +1314,7 @@ class Flask(App):
                 force_external=_external,
             )
         except BuildError as error:
+            logger.error("Exception in url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s): <%s>", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, type(error).__name__, extra={"event.action": "url_for", "event.category": "process", "logrite._method": _method, "logrite._external": _external})
             values.update(
                 _anchor=_anchor, _method=_method, _scheme=_scheme, _external=_external
             )
@@ -1220,8 +1322,11 @@ class Flask(App):
 
         if _anchor is not None:
             _anchor = _url_quote(_anchor, safe="%!#$&'()*+,/:;=?@")
+            logger.debug("url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s): _anchor → <%s>", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, type(_anchor).__name__, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
             rv = f"{rv}#{_anchor}"
+        logger.debug("url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s): rv → <%s>", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, type(rv).__name__, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
 
+        logger.debug("<<< Exiting url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s)", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
         return rv
 
     def make_response(self, rv: ft.ResponseReturnValue) -> Response:
@@ -1280,13 +1385,16 @@ class Flask(App):
            Previously a tuple was interpreted as the arguments for the
            response object.
         """
+        logger.debug(">>> Entering make_response(rv=<%s>)", type(rv).__name__, extra={"event.action": "make_response"})
 
         status: int | None = None
+        logger.debug("make_response(rv=<%s>): status → %s", type(rv).__name__, status, extra={"event.action": "make_response"})
         headers: HeadersValue | None = None
 
         # unpack tuple returns
         if isinstance(rv, tuple):
             len_rv = len(rv)
+            logger.debug("make_response(rv=<%s>): len_rv → %s", type(rv).__name__, len_rv, extra={"event.action": "make_response"})
 
             # a 3-tuple is unpacked directly
             if len_rv == 3:
@@ -1324,6 +1432,7 @@ class Flask(App):
                     status=status,
                     headers=headers,  # type: ignore[arg-type]
                 )
+                logger.debug("make_response(rv=<%s>): rv → <%s>", type(rv).__name__, type(rv).__name__, extra={"event.action": "make_response"})
                 status = headers = None
             elif isinstance(rv, (dict, list)):
                 rv = self.json.response(rv)
@@ -1336,6 +1445,7 @@ class Flask(App):
                         request.environ,
                     )
                 except TypeError as e:
+                    logger.error("Exception in make_response(rv=<%s>): <%s>", type(rv).__name__, type(e).__name__, extra={"event.action": "make_response", "event.category": "process"})
                     raise TypeError(
                         f"{e}\nThe view function did not return a valid"
                         " response. The return type must be a string,"
@@ -1357,13 +1467,16 @@ class Flask(App):
         if status is not None:
             if isinstance(status, (str, bytes, bytearray)):
                 rv.status = status
+                logger.debug("make_response(rv=<%s>): rv.status → %s", type(rv).__name__, rv.status, extra={"event.action": "make_response"})
             else:
                 rv.status_code = status
+                logger.debug("make_response(rv=<%s>): rv.status_code → %s", type(rv).__name__, rv.status_code, extra={"event.action": "make_response"})
 
         # extend existing headers with provided headers
         if headers:
             rv.headers.update(headers)
 
+        logger.debug("<<< Exiting make_response(rv=<%s>)", type(rv).__name__, extra={"event.action": "make_response"})
         return rv
 
     def preprocess_request(self, ctx: AppContext) -> ft.ResponseReturnValue | None:
@@ -1376,8 +1489,10 @@ class Flask(App):
         value is handled as if it was the return value from the view, and
         further request handling is stopped.
         """
+        logger.debug(">>> Entering preprocess_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "preprocess_request"})
         req = ctx.request
         names = (None, *reversed(req.blueprints))
+        logger.debug("preprocess_request(ctx=<%s>): names → <%s>", type(ctx).__name__, type(names).__name__, extra={"event.action": "preprocess_request"})
 
         for name in names:
             if name in self.url_value_preprocessors:
@@ -1388,10 +1503,12 @@ class Flask(App):
             if name in self.before_request_funcs:
                 for before_func in self.before_request_funcs[name]:
                     rv = self.ensure_sync(before_func)()
+                    logger.debug("preprocess_request(ctx=<%s>): rv → <%s>", type(ctx).__name__, type(rv).__name__, extra={"event.action": "preprocess_request"})
 
                     if rv is not None:
                         return rv  # type: ignore[no-any-return]
 
+        logger.debug("<<< Exiting preprocess_request(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "preprocess_request"})
         return None
 
     def process_response(self, ctx: AppContext, response: Response) -> Response:
@@ -1407,8 +1524,10 @@ class Flask(App):
         :return: a new response object or the same, has to be an
                  instance of :attr:`response_class`.
         """
+        logger.debug(">>> Entering process_response(ctx=<%s>,response=<%s>)", type(ctx).__name__, type(response).__name__, extra={"event.action": "process_response"})
         for func in ctx._after_request_functions:
             response = self.ensure_sync(func)(response)
+            logger.debug("process_response(ctx=<%s>,response=<%s>): response → <%s>", type(ctx).__name__, type(response).__name__, type(response).__name__, extra={"event.action": "process_response"})
 
         for name in chain(ctx.request.blueprints, (None,)):
             if name in self.after_request_funcs:
@@ -1418,11 +1537,13 @@ class Flask(App):
         if not self.session_interface.is_null_session(ctx._get_session()):
             self.session_interface.save_session(self, ctx._get_session(), response)
 
+        logger.debug("<<< Exiting process_response(ctx=<%s>,response=<%s>)", type(ctx).__name__, type(response).__name__, extra={"event.action": "process_response"})
         return response
 
     def do_teardown_request(
         self, ctx: AppContext, exc: BaseException | None = None
     ) -> None:
+        logger.debug(">>> Entering do_teardown_request(ctx=<%s>,exc=<%s>)", type(ctx).__name__, type(exc).__name__, extra={"event.action": "do_teardown_request"})
         """Called after the request is dispatched and the response is finalized,
         right before the request context is popped. Called by
         :meth:`.AppContext.pop`.
@@ -1441,6 +1562,7 @@ class Flask(App):
             Added the ``exc`` argument.
         """
         collect_errors = _CollectErrors()
+        logger.debug("do_teardown_request(ctx=<%s>,exc=<%s>): collect_errors → <%s>", type(ctx).__name__, type(exc).__name__, type(collect_errors).__name__, extra={"event.action": "do_teardown_request"})
 
         for name in chain(ctx.request.blueprints, (None,)):
             if name in self.teardown_request_funcs:
@@ -1452,10 +1574,12 @@ class Flask(App):
             request_tearing_down.send(self, _async_wrapper=self.ensure_sync, exc=exc)
 
         collect_errors.raise_any("Errors during request teardown")
+        logger.debug("<<< Exiting do_teardown_request(ctx=<%s>,exc=<%s>)", type(ctx).__name__, type(exc).__name__, extra={"event.action": "do_teardown_request"})
 
     def do_teardown_appcontext(
         self, ctx: AppContext, exc: BaseException | None = None
     ) -> None:
+        logger.debug(">>> Entering do_teardown_appcontext(ctx=<%s>,exc=<%s>)", type(ctx).__name__, type(exc).__name__, extra={"event.action": "do_teardown_appcontext"})
         """Called right before the application context is popped. Called by
         :meth:`.AppContext.pop`.
 
@@ -1471,6 +1595,7 @@ class Flask(App):
         .. versionadded:: 0.9
         """
         collect_errors = _CollectErrors()
+        logger.debug("do_teardown_appcontext(ctx=<%s>,exc=<%s>): collect_errors → <%s>", type(ctx).__name__, type(exc).__name__, type(collect_errors).__name__, extra={"event.action": "do_teardown_appcontext"})
 
         for func in reversed(self.teardown_appcontext_funcs):
             with collect_errors:
@@ -1480,6 +1605,7 @@ class Flask(App):
             appcontext_tearing_down.send(self, _async_wrapper=self.ensure_sync, exc=exc)
 
         collect_errors.raise_any("Errors during app teardown")
+        logger.debug("<<< Exiting do_teardown_appcontext(ctx=<%s>,exc=<%s>)", type(ctx).__name__, type(exc).__name__, extra={"event.action": "do_teardown_appcontext"})
 
     def app_context(self) -> AppContext:
         """Create an :class:`.AppContext`. When the context is pushed,
@@ -1499,7 +1625,10 @@ class Flask(App):
 
         .. versionadded:: 0.9
         """
-        return AppContext(self)
+        logger.debug(">>> Entering app_context()", extra={"event.action": "app_context"})
+        result = AppContext(self)
+        logger.debug("<<< Exiting app_context()", extra={"event.action": "app_context"})
+        return result
 
     def request_context(self, environ: WSGIEnvironment) -> AppContext:
         """Create an :class:`.AppContext` with request information representing
@@ -1515,7 +1644,10 @@ class Flask(App):
 
         :param environ: A WSGI environment.
         """
-        return AppContext.from_environ(self, environ)
+        logger.debug(">>> Entering request_context(environ=<%s>)", type(environ).__name__, extra={"event.action": "request_context"})
+        result = AppContext.from_environ(self, environ)
+        logger.debug("<<< Exiting request_context(environ=<%s>)", type(environ).__name__, extra={"event.action": "request_context"})
+        return result
 
     def test_request_context(self, *args: t.Any, **kwargs: t.Any) -> AppContext:
         """Create an :class:`.AppContext` with request information created from
@@ -1555,20 +1687,25 @@ class Flask(App):
         :param kwargs: Other keyword arguments passed to
             :class:`~werkzeug.test.EnvironBuilder`.
         """
+        logger.debug(">>> Entering test_request_context()", extra={"event.action": "test_request_context"})
         from .testing import EnvironBuilder
 
         builder = EnvironBuilder(self, *args, **kwargs)
+        logger.debug("test_request_context(): builder → <%s>", type(builder).__name__, extra={"event.action": "test_request_context"})
 
         try:
             environ = builder.get_environ()
         finally:
             builder.close()
 
-        return self.request_context(environ)
+        result = self.request_context(environ)
+        logger.debug("<<< Exiting test_request_context()", extra={"event.action": "test_request_context"})
+        return result
 
     def wsgi_app(
         self, environ: WSGIEnvironment, start_response: StartResponse
     ) -> cabc.Iterable[bytes]:
+        logger.debug(">>> Entering wsgi_app(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "wsgi_app"})
         """The actual WSGI application. This is not implemented in
         :meth:`__call__` so that middlewares can be applied without
         losing a reference to the app object. Instead of doing this::
@@ -1593,18 +1730,22 @@ class Flask(App):
             start the response.
         """
         ctx = self.request_context(environ)
+        logger.debug("wsgi_app(environ=<%s>,start_response=<%s>): ctx → <%s>", type(environ).__name__, type(start_response).__name__, type(ctx).__name__, extra={"event.action": "wsgi_app"})
         error: BaseException | None = None
         try:
             try:
                 ctx.push()
                 response = self.full_dispatch_request(ctx)
             except Exception as e:
+                logger.error("Exception in wsgi_app(environ=<%s>,start_response=<%s>): <%s>", type(environ).__name__, type(start_response).__name__, type(e).__name__, extra={"event.action": "wsgi_app", "event.category": "process"})
                 error = e
                 response = self.handle_exception(ctx, e)
             except:
                 error = sys.exc_info()[1]
                 raise
-            return response(environ, start_response)
+            result = response(environ, start_response)
+            logger.debug("<<< Exiting wsgi_app(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "wsgi_app"})
+            return result
         finally:
             if "werkzeug.debug.preserve_context" in environ:
                 environ["werkzeug.debug.preserve_context"](ctx)
@@ -1621,8 +1762,11 @@ class Flask(App):
     def __call__(
         self, environ: WSGIEnvironment, start_response: StartResponse
     ) -> cabc.Iterable[bytes]:
+        logger.debug(">>> Entering __call__(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "__call__"})
         """The WSGI server calls the Flask application object as the
         WSGI application. This calls :meth:`wsgi_app`, which can be
         wrapped to apply middleware.
         """
-        return self.wsgi_app(environ, start_response)
+        result = self.wsgi_app(environ, start_response)
+        logger.debug("<<< Exiting __call__(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "__call__"})
+        return result

@@ -10,6 +10,8 @@ from .scaffold import _endpoint_from_view_func
 from .scaffold import _sentinel
 from .scaffold import Scaffold
 from .scaffold import setupmethod
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from .app import App
@@ -45,21 +47,26 @@ class BlueprintSetupState:
         options: t.Any,
         first_registration: bool,
     ) -> None:
+        logger.debug(">>> Entering __init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s)", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
         #: a reference to the current application
         self.app = app
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.app → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(app).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         #: a reference to the blueprint that created this setup state.
         self.blueprint = blueprint
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.blueprint → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(blueprint).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         #: a dictionary with all options that were passed to the
         #: :meth:`~flask.Flask.register_blueprint` method.
         self.options = options
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.options → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(options).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         #: as blueprints can be registered multiple times with the
         #: application and not everything wants to be registered
         #: multiple times on it, this attribute can be used to figure
         #: out if the blueprint was registered in the past already.
         self.first_registration = first_registration
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.first_registration → %s", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, first_registration, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         subdomain = self.options.get("subdomain")
         if subdomain is None:
@@ -68,6 +75,7 @@ class BlueprintSetupState:
         #: The subdomain that the blueprint should be active for, ``None``
         #: otherwise.
         self.subdomain = subdomain
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.subdomain → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(subdomain).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         url_prefix = self.options.get("url_prefix")
         if url_prefix is None:
@@ -75,14 +83,19 @@ class BlueprintSetupState:
         #: The prefix that should be used for all URLs defined on the
         #: blueprint.
         self.url_prefix = url_prefix
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.url_prefix → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(url_prefix).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         self.name = self.options.get("name", blueprint.name)
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.name → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(self.name).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
         self.name_prefix = self.options.get("name_prefix", "")
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.name_prefix → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(self.name_prefix).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
         #: A dictionary with URL defaults that is added to each and every
         #: URL that was defined with the blueprint.
         self.url_defaults = dict(self.blueprint.url_values_defaults)
+        logger.debug("__init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s): self.url_defaults → <%s>", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, type(self.url_defaults).__name__, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
         self.url_defaults.update(self.options.get("url_defaults", ()))
+        logger.debug("<<< Exiting __init__(blueprint=<%s>,app=<%s>,options=<%s>,first_registration=%s)", type(blueprint).__name__, type(app).__name__, type(options).__name__, first_registration, extra={"event.action": "__init__", "logrite.first_registration": first_registration})
 
     def add_url_rule(
         self,
@@ -91,6 +104,7 @@ class BlueprintSetupState:
         view_func: ft.RouteCallable | None = None,
         **options: t.Any,
     ) -> None:
+        logger.debug(">>> Entering add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, extra={"event.action": "add_url_rule"})
         """A helper method to register a rule (and optionally a view function)
         to the application.  The endpoint is automatically prefixed with the
         blueprint's name.
@@ -101,9 +115,12 @@ class BlueprintSetupState:
             else:
                 rule = self.url_prefix
         options.setdefault("subdomain", self.subdomain)
+        logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>): options → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, type(options).__name__, extra={"event.action": "add_url_rule"})
         if endpoint is None:
             endpoint = _endpoint_from_view_func(view_func)  # type: ignore
+            logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>): endpoint → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, type(endpoint).__name__, extra={"event.action": "add_url_rule"})
         defaults = self.url_defaults
+        logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>): defaults → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, type(defaults).__name__, extra={"event.action": "add_url_rule"})
         if "defaults" in options:
             defaults = dict(defaults, **options.pop("defaults"))
 
@@ -114,6 +131,7 @@ class BlueprintSetupState:
             defaults=defaults,
             **options,
         )
+        logger.debug("<<< Exiting add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, extra={"event.action": "add_url_rule"})
 
 
 class Blueprint(Scaffold):
@@ -184,6 +202,7 @@ class Blueprint(Scaffold):
         root_path: str | None = None,
         cli_group: str | None = _sentinel,  # type: ignore[assignment]
     ):
+        logger.debug(">>> Entering __init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>)", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, extra={"event.action": "__init__"})
         super().__init__(
             import_name=import_name,
             static_folder=static_folder,
@@ -199,18 +218,25 @@ class Blueprint(Scaffold):
             raise ValueError("'name' may not contain a dot '.' character.")
 
         self.name = name
+        logger.debug("__init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>): self.name → <%s>", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, type(name).__name__, extra={"event.action": "__init__"})
         self.url_prefix = url_prefix
         self.subdomain = subdomain
+        logger.debug("__init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>): self.url_prefix → <%s>", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, type(url_prefix).__name__, extra={"event.action": "__init__"})
+        logger.debug("__init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>): self.subdomain → <%s>", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, type(subdomain).__name__, extra={"event.action": "__init__"})
         self.deferred_functions: list[DeferredSetupFunction] = []
 
         if url_defaults is None:
             url_defaults = {}
 
         self.url_values_defaults = url_defaults
+        logger.debug("__init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>): self.url_values_defaults → <%s>", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, type(url_defaults).__name__, extra={"event.action": "__init__"})
         self.cli_group = cli_group
+        logger.debug("__init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>): self.cli_group → <%s>", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, type(cli_group).__name__, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__(name=<%s>,import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,url_prefix=<%s>,subdomain=<%s>,url_defaults=<%s>,root_path=<%s>,cli_group=<%s>)", type(name).__name__, type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(url_prefix).__name__, type(subdomain).__name__, type(url_defaults).__name__, type(root_path).__name__, type(cli_group).__name__, extra={"event.action": "__init__"})
         self._blueprints: list[tuple[Blueprint, dict[str, t.Any]]] = []
 
     def _check_setup_finished(self, f_name: str) -> None:
+        logger.debug(">>> Entering _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
         if self._got_registered_once:
             raise AssertionError(
                 f"The setup method '{f_name}' can no longer be called on the blueprint"
@@ -219,6 +245,7 @@ class Blueprint(Scaffold):
                 "Make sure all imports, decorators, functions, etc. needed to set up"
                 " the blueprint are done before registering it."
             )
+            logger.debug("<<< Exiting _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
 
     @setupmethod
     def record(self, func: DeferredSetupFunction) -> None:
@@ -227,7 +254,9 @@ class Blueprint(Scaffold):
         state as argument as returned by the :meth:`make_setup_state`
         method.
         """
+        logger.debug(">>> Entering record(func=<%s>)", type(func).__name__, extra={"event.action": "record"})
         self.deferred_functions.append(func)
+        logger.debug("<<< Exiting record(func=<%s>)", type(func).__name__, extra={"event.action": "record"})
 
     @setupmethod
     def record_once(self, func: DeferredSetupFunction) -> None:
@@ -236,21 +265,28 @@ class Blueprint(Scaffold):
         blueprint is registered a second time on the application, the
         function passed is not called.
         """
+        logger.debug(">>> Entering record_once(func=<%s>)", type(func).__name__, extra={"event.action": "record_once"})
 
+        logger.debug("<<< Exiting record_once(func=<%s>)", type(func).__name__, extra={"event.action": "record_once"})
         def wrapper(state: BlueprintSetupState) -> None:
+            logger.debug(">>> Entering wrapper(state=%s)", state, extra={"event.action": "wrapper", "logrite.state": state})
             if state.first_registration:
                 func(state)
+                logger.debug("<<< Exiting wrapper(state=%s)", state, extra={"event.action": "wrapper", "logrite.state": state})
 
         self.record(update_wrapper(wrapper, func))
 
     def make_setup_state(
         self, app: App, options: dict[str, t.Any], first_registration: bool = False
     ) -> BlueprintSetupState:
+        logger.debug(">>> Entering make_setup_state(app=<%s>,options=<%s>,first_registration=%s)", type(app).__name__, type(options).__name__, first_registration, extra={"event.action": "make_setup_state", "logrite.first_registration": first_registration})
         """Creates an instance of :meth:`~flask.blueprints.BlueprintSetupState`
         object that is later passed to the register callback functions.
         Subclasses can override this to return a subclass of the setup state.
         """
-        return BlueprintSetupState(self, app, options, first_registration)
+        result = BlueprintSetupState(self, app, options, first_registration)
+        logger.debug("<<< Exiting make_setup_state(app=<%s>,options=<%s>,first_registration=%s)", type(app).__name__, type(options).__name__, first_registration, extra={"event.action": "make_setup_state", "logrite.first_registration": first_registration})
+        return result
 
     @setupmethod
     def register_blueprint(self, blueprint: Blueprint, **options: t.Any) -> None:
@@ -266,9 +302,11 @@ class Blueprint(Scaffold):
 
         .. versionadded:: 2.0
         """
+        logger.debug(">>> Entering register_blueprint(blueprint=<%s>)", type(blueprint).__name__, extra={"event.action": "register_blueprint"})
         if blueprint is self:
             raise ValueError("Cannot register a blueprint on itself")
         self._blueprints.append((blueprint, options))
+        logger.debug("<<< Exiting register_blueprint(blueprint=<%s>)", type(blueprint).__name__, extra={"event.action": "register_blueprint"})
 
     def register(self, app: App, options: dict[str, t.Any]) -> None:
         """Called by :meth:`Flask.register_blueprint` to register all
@@ -299,13 +337,19 @@ class Blueprint(Scaffold):
             blueprint to be registered multiple times with unique names
             for ``url_for``.
         """
+        logger.debug(">>> Entering register(app=<%s>,options=<%s>)", type(app).__name__, type(options).__name__, extra={"event.action": "register"})
         name_prefix = options.get("name_prefix", "")
+        logger.debug("register(app=<%s>,options=<%s>): name_prefix → <%s>", type(app).__name__, type(options).__name__, type(name_prefix).__name__, extra={"event.action": "register"})
         self_name = options.get("name", self.name)
+        logger.debug("register(app=<%s>,options=<%s>): self_name → <%s>", type(app).__name__, type(options).__name__, type(self_name).__name__, extra={"event.action": "register"})
         name = f"{name_prefix}.{self_name}".lstrip(".")
+        logger.debug("register(app=<%s>,options=<%s>): name → <%s>", type(app).__name__, type(options).__name__, type(name).__name__, extra={"event.action": "register"})
 
         if name in app.blueprints:
             bp_desc = "this" if app.blueprints[name] is self else "a different"
+            logger.debug("register(app=<%s>,options=<%s>): bp_desc → <%s>", type(app).__name__, type(options).__name__, type(bp_desc).__name__, extra={"event.action": "register"})
             existing_at = f" '{name}'" if self_name != name else ""
+            logger.debug("register(app=<%s>,options=<%s>): existing_at → <%s>", type(app).__name__, type(options).__name__, type(existing_at).__name__, extra={"event.action": "register"})
 
             raise ValueError(
                 f"The name '{self_name}' is already registered for"
@@ -314,11 +358,14 @@ class Blueprint(Scaffold):
             )
 
         first_bp_registration = not any(bp is self for bp in app.blueprints.values())
+        logger.debug("register(app=<%s>,options=<%s>): first_bp_registration → <%s>", type(app).__name__, type(options).__name__, type(first_bp_registration).__name__, extra={"event.action": "register"})
         first_name_registration = name not in app.blueprints
 
         app.blueprints[name] = self
         self._got_registered_once = True
+        logger.debug("register(app=<%s>,options=<%s>): self._got_registered_once → %s", type(app).__name__, type(options).__name__, True, extra={"event.action": "register"})
         state = self.make_setup_state(app, options, first_bp_registration)
+        logger.debug("register(app=<%s>,options=<%s>): state → %s", type(app).__name__, type(options).__name__, state, extra={"event.action": "register"})
 
         if self.has_static_folder:
             state.add_url_rule(
@@ -335,6 +382,7 @@ class Blueprint(Scaffold):
             deferred(state)
 
         cli_resolved_group = options.get("cli_group", self.cli_group)
+        logger.debug("register(app=<%s>,options=<%s>): cli_resolved_group → <%s>", type(app).__name__, type(options).__name__, type(cli_resolved_group).__name__, extra={"event.action": "register"})
 
         if self.cli.commands:
             if cli_resolved_group is None:
@@ -348,6 +396,7 @@ class Blueprint(Scaffold):
 
         for blueprint, bp_options in self._blueprints:
             bp_options = bp_options.copy()
+            logger.debug("register(app=<%s>,options=<%s>): bp_options → <%s>", type(app).__name__, type(options).__name__, type(bp_options).__name__, extra={"event.action": "register"})
             bp_url_prefix = bp_options.get("url_prefix")
             bp_subdomain = bp_options.get("subdomain")
 
@@ -375,14 +424,19 @@ class Blueprint(Scaffold):
 
             bp_options["name_prefix"] = name
             blueprint.register(app, bp_options)
+            logger.debug("<<< Exiting register(app=<%s>,options=<%s>)", type(app).__name__, type(options).__name__, extra={"event.action": "register"})
 
     def _merge_blueprint_funcs(self, app: App, name: str) -> None:
+        logger.debug(">>> Entering _merge_blueprint_funcs(app=<%s>,name=<%s>)", type(app).__name__, type(name).__name__, extra={"event.action": "_merge_blueprint_funcs"})
         def extend(
             bp_dict: dict[ft.AppOrBlueprintKey, list[t.Any]],
             parent_dict: dict[ft.AppOrBlueprintKey, list[t.Any]],
         ) -> None:
+            logger.debug(">>> Entering extend(bp_dict=<%s>,parent_dict=<%s>)", type(bp_dict).__name__, type(parent_dict).__name__, extra={"event.action": "extend"})
             for key, values in bp_dict.items():
                 key = name if key is None else f"{name}.{key}"
+                logger.warning("extend(bp_dict=<%s>,parent_dict=<%s>): key → <%s>", type(bp_dict).__name__, type(parent_dict).__name__, type(key).__name__, extra={"event.action": "extend"})
+                logger.debug("<<< Exiting extend(bp_dict=<%s>,parent_dict=<%s>)", type(bp_dict).__name__, type(parent_dict).__name__, extra={"event.action": "extend"})
                 parent_dict[key].extend(values)
 
         for key, value in self.error_handler_spec.items():
@@ -418,6 +472,7 @@ class Blueprint(Scaffold):
         provide_automatic_options: bool | None = None,
         **options: t.Any,
     ) -> None:
+        logger.debug(">>> Entering add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         """Register a URL rule with the blueprint. See :meth:`.Flask.add_url_rule` for
         full documentation.
 
@@ -439,6 +494,7 @@ class Blueprint(Scaffold):
                 **options,
             )
         )
+        logger.debug("<<< Exiting add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
 
     @t.overload
     def app_template_filter(self, name: T_template_filter) -> T_template_filter: ...
@@ -450,6 +506,7 @@ class Blueprint(Scaffold):
     def app_template_filter(
         self, name: T_template_filter | str | None = None
     ) -> T_template_filter | t.Callable[[T_template_filter], T_template_filter]:
+        logger.debug(">>> Entering app_template_filter(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_filter"})
         """Decorate a function to register it as a custom Jinja filter. The name
         is optional. The decorator may be used without parentheses.
 
@@ -464,10 +521,13 @@ class Blueprint(Scaffold):
         """
         if callable(name):
             self.add_app_template_filter(name)
+            logger.debug("<<< Exiting app_template_filter(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_filter"})
             return name
 
         def decorator(f: T_template_filter) -> T_template_filter:
+            logger.debug(">>> Entering decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             self.add_app_template_filter(f, name=name)
+            logger.debug("<<< Exiting decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             return f
 
         return decorator
@@ -476,6 +536,7 @@ class Blueprint(Scaffold):
     def add_app_template_filter(
         self, f: ft.TemplateFilterCallable, name: str | None = None
     ) -> None:
+        logger.debug(">>> Entering add_app_template_filter(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_filter"})
         """Register a function to use as a custom Jinja filter.
 
         The :meth:`app_template_filter` decorator can be used to register a
@@ -488,9 +549,12 @@ class Blueprint(Scaffold):
         :param name: The name to register the filter as. If not given, uses the
             function's name.
         """
+        logger.debug("<<< Exiting add_app_template_filter(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_filter"})
 
         def register_template_filter(state: BlueprintSetupState) -> None:
+            logger.debug(">>> Entering register_template_filter(state=%s)", state, extra={"event.action": "register_template_filter", "logrite.state": state})
             state.app.add_template_filter(f, name=name)
+            logger.debug("<<< Exiting register_template_filter(state=%s)", state, extra={"event.action": "register_template_filter", "logrite.state": state})
 
         self.record_once(register_template_filter)
 
@@ -504,6 +568,7 @@ class Blueprint(Scaffold):
     def app_template_test(
         self, name: T_template_test | str | None = None
     ) -> T_template_test | t.Callable[[T_template_test], T_template_test]:
+        logger.debug(">>> Entering app_template_test(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_test"})
         """Decorate a function to register it as a custom Jinja test. The name
         is optional. The decorator may be used without parentheses.
 
@@ -520,6 +585,7 @@ class Blueprint(Scaffold):
         """
         if callable(name):
             self.add_app_template_test(name)
+            logger.debug("<<< Exiting app_template_test(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_test"})
             return name
 
         def decorator(f: T_template_test) -> T_template_test:
@@ -532,6 +598,7 @@ class Blueprint(Scaffold):
     def add_app_template_test(
         self, f: ft.TemplateTestCallable, name: str | None = None
     ) -> None:
+        logger.debug(">>> Entering add_app_template_test(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_test"})
         """Register a function to use as a custom Jinja test.
 
         The :meth:`app_template_test` decorator can be used to register a
@@ -546,9 +613,12 @@ class Blueprint(Scaffold):
 
         .. versionadded:: 0.10
         """
+        logger.debug("<<< Exiting add_app_template_test(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_test"})
 
         def register_template_test(state: BlueprintSetupState) -> None:
+            logger.debug(">>> Entering register_template_test(state=%s)", state, extra={"event.action": "register_template_test", "logrite.state": state})
             state.app.add_template_test(f, name=name)
+            logger.debug("<<< Exiting register_template_test(state=%s)", state, extra={"event.action": "register_template_test", "logrite.state": state})
 
         self.record_once(register_template_test)
 
@@ -562,6 +632,7 @@ class Blueprint(Scaffold):
     def app_template_global(
         self, name: T_template_global | str | None = None
     ) -> T_template_global | t.Callable[[T_template_global], T_template_global]:
+        logger.debug(">>> Entering app_template_global(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_global"})
         """Decorate a function to register it as a custom Jinja global. The name
         is optional. The decorator may be used without parentheses.
 
@@ -578,6 +649,7 @@ class Blueprint(Scaffold):
         """
         if callable(name):
             self.add_app_template_global(name)
+            logger.debug("<<< Exiting app_template_global(name=<%s>)", type(name).__name__, extra={"event.action": "app_template_global"})
             return name
 
         def decorator(f: T_template_global) -> T_template_global:
@@ -590,6 +662,7 @@ class Blueprint(Scaffold):
     def add_app_template_global(
         self, f: ft.TemplateGlobalCallable, name: str | None = None
     ) -> None:
+        logger.debug(">>> Entering add_app_template_global(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_global"})
         """Register a function to use as a custom Jinja global.
 
         The :meth:`app_template_global` decorator can be used to register a function
@@ -604,9 +677,12 @@ class Blueprint(Scaffold):
 
         .. versionadded:: 0.10
         """
+        logger.debug("<<< Exiting add_app_template_global(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_app_template_global"})
 
         def register_template_global(state: BlueprintSetupState) -> None:
+            logger.debug(">>> Entering register_template_global(state=%s)", state, extra={"event.action": "register_template_global", "logrite.state": state})
             state.app.add_template_global(f, name=name)
+            logger.debug("<<< Exiting register_template_global(state=%s)", state, extra={"event.action": "register_template_global", "logrite.state": state})
 
         self.record_once(register_template_global)
 
@@ -615,9 +691,11 @@ class Blueprint(Scaffold):
         """Like :meth:`before_request`, but before every request, not only those handled
         by the blueprint. Equivalent to :meth:`.Flask.before_request`.
         """
+        logger.debug(">>> Entering before_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "before_app_request"})
         self.record_once(
             lambda s: s.app.before_request_funcs.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting before_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "before_app_request"})
         return f
 
     @setupmethod
@@ -625,9 +703,11 @@ class Blueprint(Scaffold):
         """Like :meth:`after_request`, but after every request, not only those handled
         by the blueprint. Equivalent to :meth:`.Flask.after_request`.
         """
+        logger.debug(">>> Entering after_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_app_request"})
         self.record_once(
             lambda s: s.app.after_request_funcs.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting after_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_app_request"})
         return f
 
     @setupmethod
@@ -635,34 +715,42 @@ class Blueprint(Scaffold):
         """Like :meth:`teardown_request`, but after every request, not only those
         handled by the blueprint. Equivalent to :meth:`.Flask.teardown_request`.
         """
+        logger.debug(">>> Entering teardown_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_app_request"})
         self.record_once(
             lambda s: s.app.teardown_request_funcs.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting teardown_app_request(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_app_request"})
         return f
 
     @setupmethod
     def app_context_processor(
         self, f: T_template_context_processor
     ) -> T_template_context_processor:
+        logger.debug(">>> Entering app_context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "app_context_processor"})
         """Like :meth:`context_processor`, but for templates rendered by every view, not
         only by the blueprint. Equivalent to :meth:`.Flask.context_processor`.
         """
         self.record_once(
             lambda s: s.app.template_context_processors.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting app_context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "app_context_processor"})
         return f
 
     @setupmethod
     def app_errorhandler(
         self, code: type[Exception] | int
     ) -> t.Callable[[T_error_handler], T_error_handler]:
+        logger.debug(">>> Entering app_errorhandler(code=<%s>)", type(code).__name__, extra={"event.action": "app_errorhandler"})
         """Like :meth:`errorhandler`, but for every request, not only those handled by
         the blueprint. Equivalent to :meth:`.Flask.errorhandler`.
         """
+        logger.debug("<<< Exiting app_errorhandler(code=<%s>)", type(code).__name__, extra={"event.action": "app_errorhandler"})
 
         def decorator(f: T_error_handler) -> T_error_handler:
             def from_blueprint(state: BlueprintSetupState) -> None:
+                logger.debug(">>> Entering from_blueprint(state=%s)", state, extra={"event.action": "from_blueprint", "logrite.state": state})
                 state.app.errorhandler(code)(f)
+                logger.debug("<<< Exiting from_blueprint(state=%s)", state, extra={"event.action": "from_blueprint", "logrite.state": state})
 
             self.record_once(from_blueprint)
             return f
@@ -673,12 +761,14 @@ class Blueprint(Scaffold):
     def app_url_value_preprocessor(
         self, f: T_url_value_preprocessor
     ) -> T_url_value_preprocessor:
+        logger.debug(">>> Entering app_url_value_preprocessor(f=<%s>)", type(f).__name__, extra={"event.action": "app_url_value_preprocessor"})
         """Like :meth:`url_value_preprocessor`, but for every request, not only those
         handled by the blueprint. Equivalent to :meth:`.Flask.url_value_preprocessor`.
         """
         self.record_once(
             lambda s: s.app.url_value_preprocessors.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting app_url_value_preprocessor(f=<%s>)", type(f).__name__, extra={"event.action": "app_url_value_preprocessor"})
         return f
 
     @setupmethod
@@ -686,7 +776,9 @@ class Blueprint(Scaffold):
         """Like :meth:`url_defaults`, but for every request, not only those handled by
         the blueprint. Equivalent to :meth:`.Flask.url_defaults`.
         """
+        logger.debug(">>> Entering app_url_defaults(f=<%s>)", type(f).__name__, extra={"event.action": "app_url_defaults"})
         self.record_once(
             lambda s: s.app.url_default_functions.setdefault(None, []).append(f)
         )
+        logger.debug("<<< Exiting app_url_defaults(f=<%s>)", type(f).__name__, extra={"event.action": "app_url_defaults"})
         return f

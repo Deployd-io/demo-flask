@@ -32,6 +32,7 @@ from .scaffold import _endpoint_from_view_func
 from .scaffold import find_package
 from .scaffold import Scaffold
 from .scaffold import setupmethod
+_logrite_logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from werkzeug.wrappers import Response as BaseResponse
@@ -50,10 +51,13 @@ T_template_test = t.TypeVar("T_template_test", bound=ft.TemplateTestCallable)
 
 
 def _make_timedelta(value: timedelta | int | None) -> timedelta | None:
+    _logrite_logger.debug(">>> Entering _make_timedelta(value=%s)", value, extra={"event.action": "_make_timedelta", "logrite.value": value})
     if value is None or isinstance(value, timedelta):
         return value
 
-    return timedelta(seconds=value)
+    result = timedelta(seconds=value)
+    _logrite_logger.debug("<<< Exiting _make_timedelta(value=%s)", value, extra={"event.action": "_make_timedelta", "logrite.value": value})
+    return result
 
 
 class App(Scaffold):
@@ -289,6 +293,7 @@ class App(Scaffold):
         instance_relative_config: bool = False,
         root_path: str | None = None,
     ) -> None:
+        _logrite_logger.debug(">>> Entering __init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>)", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
         super().__init__(
             import_name=import_name,
             static_folder=static_folder,
@@ -309,11 +314,13 @@ class App(Scaffold):
         #:
         #: .. versionadded:: 0.8
         self.instance_path = instance_path
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.instance_path → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(instance_path).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         #: The configuration dictionary as :class:`Config`.  This behaves
         #: exactly like a regular dictionary but supports additional methods
         #: to load a config from files.
         self.config = self.make_config(instance_relative_config)
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.config → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(self.config).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         #: An instance of :attr:`aborter_class` created by
         #: :meth:`make_aborter`. This is called by :func:`flask.abort`
@@ -322,6 +329,7 @@ class App(Scaffold):
         #: .. versionadded:: 2.2
         #:     Moved from ``flask.abort``, which calls this object.
         self.aborter = self.make_aborter()
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.aborter → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(self.aborter).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         self.json: JSONProvider = self.json_provider_class(self)
         """Provides access to JSON methods. Functions in ``flask.json``
@@ -400,14 +408,19 @@ class App(Scaffold):
         #:    app = Flask(__name__)
         #:    app.url_map.converters['list'] = ListConverter
         self.url_map = self.url_map_class(host_matching=host_matching)
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.url_map → <%s>", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, type(self.url_map).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         self.subdomain_matching = subdomain_matching
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self.subdomain_matching → %s", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, subdomain_matching, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
         # tracks internally if the application already handled at least one
         # request.
         self._got_first_request = False
+        _logrite_logger.debug("__init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>): self._got_first_request → %s", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, False, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
+        _logrite_logger.debug("<<< Exiting __init__(import_name=<%s>,static_url_path=<%s>,static_folder=<%s>,static_host=<%s>,host_matching=%s,subdomain_matching=%s,template_folder=<%s>,instance_path=<%s>,instance_relative_config=%s,root_path=<%s>)", type(import_name).__name__, type(static_url_path).__name__, type(static_folder).__name__, type(static_host).__name__, host_matching, subdomain_matching, type(template_folder).__name__, type(instance_path).__name__, instance_relative_config, type(root_path).__name__, extra={"event.action": "__init__", "logrite.host_matching": host_matching, "logrite.subdomain_matching": subdomain_matching, "logrite.instance_relative_config": instance_relative_config})
 
     def _check_setup_finished(self, f_name: str) -> None:
+        _logrite_logger.debug(">>> Entering _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
         if self._got_first_request:
             raise AssertionError(
                 f"The setup method '{f_name}' can no longer be called"
@@ -418,6 +431,7 @@ class App(Scaffold):
                 " needed to set up the application are done before"
                 " running it."
             )
+            _logrite_logger.debug("<<< Exiting _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
 
     @cached_property
     def name(self) -> str:
@@ -429,11 +443,13 @@ class App(Scaffold):
 
         .. versionadded:: 0.8
         """
+        _logrite_logger.debug(">>> Entering name()", extra={"event.action": "name"})
         if self.import_name == "__main__":
             fn: str | None = getattr(sys.modules["__main__"], "__file__", None)
             if fn is None:
                 return "__main__"
             return os.path.splitext(os.path.basename(fn))[0]
+        _logrite_logger.debug("<<< Exiting name()", extra={"event.action": "name"})
         return self.import_name
 
     @cached_property
@@ -461,7 +477,10 @@ class App(Scaffold):
 
         .. versionadded:: 0.3
         """
-        return create_logger(self)
+        _logrite_logger.debug(">>> Entering logger()", extra={"event.action": "logger"})
+        result = create_logger(self)
+        _logrite_logger.debug("<<< Exiting logger()", extra={"event.action": "logger"})
+        return result
 
     @cached_property
     def jinja_env(self) -> Environment:
@@ -471,9 +490,14 @@ class App(Scaffold):
         accessed. Changing :attr:`jinja_options` after that will have no
         effect.
         """
-        return self.create_jinja_environment()
+        _logrite_logger.debug(">>> Entering jinja_env()", extra={"event.action": "jinja_env"})
+        result = self.create_jinja_environment()
+        _logrite_logger.debug("<<< Exiting jinja_env()", extra={"event.action": "jinja_env"})
+        return result
 
     def create_jinja_environment(self) -> Environment:
+        _logrite_logger.debug(">>> Entering create_jinja_environment()", extra={"event.action": "create_jinja_environment"})
+        _logrite_logger.debug("<<< Exiting create_jinja_environment()", extra={"event.action": "create_jinja_environment"})
         raise NotImplementedError()
 
     def make_config(self, instance_relative: bool = False) -> Config:
@@ -485,12 +509,16 @@ class App(Scaffold):
 
         .. versionadded:: 0.8
         """
+        _logrite_logger.debug(">>> Entering make_config(instance_relative=%s)", instance_relative, extra={"event.action": "make_config", "logrite.instance_relative": instance_relative})
         root_path = self.root_path
         if instance_relative:
             root_path = self.instance_path
         defaults = dict(self.default_config)
+        _logrite_logger.debug("make_config(instance_relative=%s): defaults → <%s>", instance_relative, type(defaults).__name__, extra={"event.action": "make_config", "logrite.instance_relative": instance_relative})
         defaults["DEBUG"] = get_debug_flag()
-        return self.config_class(root_path, defaults)
+        result = self.config_class(root_path, defaults)
+        _logrite_logger.debug("<<< Exiting make_config(instance_relative=%s)", instance_relative, extra={"event.action": "make_config", "logrite.instance_relative": instance_relative})
+        return result
 
     def make_aborter(self) -> Aborter:
         """Create the object to assign to :attr:`aborter`. That object
@@ -502,7 +530,10 @@ class App(Scaffold):
 
         .. versionadded:: 2.2
         """
-        return self.aborter_class()
+        _logrite_logger.debug(">>> Entering make_aborter()", extra={"event.action": "make_aborter"})
+        result = self.aborter_class()
+        _logrite_logger.debug("<<< Exiting make_aborter()", extra={"event.action": "make_aborter"})
+        return result
 
     def auto_find_instance_path(self) -> str:
         """Tries to locate the instance path if it was not provided to the
@@ -512,10 +543,13 @@ class App(Scaffold):
 
         .. versionadded:: 0.8
         """
+        _logrite_logger.debug(">>> Entering auto_find_instance_path()", extra={"event.action": "auto_find_instance_path"})
         prefix, package_path = find_package(self.import_name)
         if prefix is None:
             return os.path.join(package_path, "instance")
-        return os.path.join(prefix, "var", f"{self.name}-instance")
+        result = os.path.join(prefix, "var", f"{self.name}-instance")
+        _logrite_logger.debug("<<< Exiting auto_find_instance_path()", extra={"event.action": "auto_find_instance_path"})
+        return result
 
     def create_global_jinja_loader(self) -> DispatchingJinjaLoader:
         """Creates the loader for the Jinja environment.  Can be used to
@@ -528,7 +562,10 @@ class App(Scaffold):
 
         .. versionadded:: 0.7
         """
-        return DispatchingJinjaLoader(self)
+        _logrite_logger.debug(">>> Entering create_global_jinja_loader()", extra={"event.action": "create_global_jinja_loader"})
+        result = DispatchingJinjaLoader(self)
+        _logrite_logger.debug("<<< Exiting create_global_jinja_loader()", extra={"event.action": "create_global_jinja_loader"})
+        return result
 
     def select_jinja_autoescape(self, filename: str | None) -> bool:
         """Returns ``True`` if autoescaping should be active for the given
@@ -542,9 +579,12 @@ class App(Scaffold):
 
         .. versionadded:: 0.5
         """
+        _logrite_logger.debug(">>> Entering select_jinja_autoescape(filename=<%s>)", type(filename).__name__, extra={"event.action": "select_jinja_autoescape"})
         if filename is None:
             return True
-        return filename.lower().endswith((".html", ".htm", ".xml", ".xhtml", ".svg"))
+        result = filename.lower().endswith((".html", ".htm", ".xml", ".xhtml", ".svg"))
+        _logrite_logger.debug("<<< Exiting select_jinja_autoescape(filename=<%s>)", type(filename).__name__, extra={"event.action": "select_jinja_autoescape"})
+        return result
 
     @property
     def debug(self) -> bool:
@@ -557,14 +597,18 @@ class App(Scaffold):
 
         Default: ``False``
         """
+        _logrite_logger.debug(">>> Entering debug()", extra={"event.action": "debug"})
+        _logrite_logger.debug("<<< Exiting debug()", extra={"event.action": "debug"})
         return self.config["DEBUG"]  # type: ignore[no-any-return]
 
     @debug.setter
     def debug(self, value: bool) -> None:
+        _logrite_logger.debug(">>> Entering debug(value=%s)", value, extra={"event.action": "debug", "logrite.value": value})
         self.config["DEBUG"] = value
 
         if self.config["TEMPLATES_AUTO_RELOAD"] is None:
             self.jinja_env.auto_reload = value
+            _logrite_logger.debug("<<< Exiting debug(value=%s)", value, extra={"event.action": "debug", "logrite.value": value})
 
     @setupmethod
     def register_blueprint(self, blueprint: Blueprint, **options: t.Any) -> None:
@@ -592,14 +636,19 @@ class App(Scaffold):
 
         .. versionadded:: 0.7
         """
+        _logrite_logger.debug(">>> Entering register_blueprint(blueprint=<%s>)", type(blueprint).__name__, extra={"event.action": "register_blueprint"})
         blueprint.register(self, options)
+        _logrite_logger.debug("<<< Exiting register_blueprint(blueprint=<%s>)", type(blueprint).__name__, extra={"event.action": "register_blueprint"})
 
     def iter_blueprints(self) -> t.ValuesView[Blueprint]:
         """Iterates over all blueprints by the order they were registered.
 
         .. versionadded:: 0.11
         """
-        return self.blueprints.values()
+        _logrite_logger.debug(">>> Entering iter_blueprints()", extra={"event.action": "iter_blueprints"})
+        result = self.blueprints.values()
+        _logrite_logger.debug("<<< Exiting iter_blueprints()", extra={"event.action": "iter_blueprints"})
+        return result
 
     @setupmethod
     def add_url_rule(
@@ -610,10 +659,13 @@ class App(Scaffold):
         provide_automatic_options: bool | None = None,
         **options: t.Any,
     ) -> None:
+        _logrite_logger.debug(">>> Entering add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         if endpoint is None:
             endpoint = _endpoint_from_view_func(view_func)  # type: ignore
+            _logrite_logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s): endpoint → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, type(endpoint).__name__, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         options["endpoint"] = endpoint
         methods = options.pop("methods", None)
+        _logrite_logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s): methods → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, type(methods).__name__, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
 
         # if the methods are not given and the view_func object knows its
         # methods we can use that instead.  If neither exists, we go with
@@ -648,17 +700,21 @@ class App(Scaffold):
         methods |= required_methods
 
         rule_obj = self.url_rule_class(rule, methods=methods, **options)
+        _logrite_logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s): rule_obj → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, type(rule_obj).__name__, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         rule_obj.provide_automatic_options = provide_automatic_options  # type: ignore[attr-defined]
+        _logrite_logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s): rule_obj.provide_automatic_options → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, type(rule_obj.provide_automatic_options).__name__, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
 
         self.url_map.add(rule_obj)
         if view_func is not None:
             old_func = self.view_functions.get(endpoint)
+            _logrite_logger.debug("add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s): old_func → <%s>", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, type(old_func).__name__, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
             if old_func is not None and old_func != view_func:
                 raise AssertionError(
                     "View function mapping is overwriting an existing"
                     f" endpoint function: {endpoint}"
                 )
             self.view_functions[endpoint] = view_func
+            _logrite_logger.debug("<<< Exiting add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
 
     @t.overload
     def template_filter(self, name: T_template_filter) -> T_template_filter: ...
@@ -670,6 +726,7 @@ class App(Scaffold):
     def template_filter(
         self, name: T_template_filter | str | None = None
     ) -> T_template_filter | t.Callable[[T_template_filter], T_template_filter]:
+        _logrite_logger.debug(">>> Entering template_filter(name=<%s>)", type(name).__name__, extra={"event.action": "template_filter"})
         """Decorate a function to register it as a custom Jinja filter. The name
         is optional. The decorator may be used without parentheses.
 
@@ -687,10 +744,13 @@ class App(Scaffold):
         """
         if callable(name):
             self.add_template_filter(name)
+            _logrite_logger.debug("<<< Exiting template_filter(name=<%s>)", type(name).__name__, extra={"event.action": "template_filter"})
             return name
 
         def decorator(f: T_template_filter) -> T_template_filter:
+            _logrite_logger.debug(">>> Entering decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             self.add_template_filter(f, name=name)
+            _logrite_logger.debug("<<< Exiting decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             return f
 
         return decorator
@@ -699,6 +759,7 @@ class App(Scaffold):
     def add_template_filter(
         self, f: ft.TemplateFilterCallable, name: str | None = None
     ) -> None:
+        _logrite_logger.debug(">>> Entering add_template_filter(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_filter"})
         """Register a function to use as a custom Jinja filter.
 
         The :meth:`template_filter` decorator can be used to register a function
@@ -709,6 +770,7 @@ class App(Scaffold):
             function's name.
         """
         self.jinja_env.filters[name or f.__name__] = f
+        _logrite_logger.debug("<<< Exiting add_template_filter(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_filter"})
 
     @t.overload
     def template_test(self, name: T_template_test) -> T_template_test: ...
@@ -720,6 +782,7 @@ class App(Scaffold):
     def template_test(
         self, name: T_template_test | str | None = None
     ) -> T_template_test | t.Callable[[T_template_test], T_template_test]:
+        _logrite_logger.debug(">>> Entering template_test(name=<%s>)", type(name).__name__, extra={"event.action": "template_test"})
         """Decorate a function to register it as a custom Jinja test. The name
         is optional. The decorator may be used without parentheses.
 
@@ -744,6 +807,7 @@ class App(Scaffold):
         """
         if callable(name):
             self.add_template_test(name)
+            _logrite_logger.debug("<<< Exiting template_test(name=<%s>)", type(name).__name__, extra={"event.action": "template_test"})
             return name
 
         def decorator(f: T_template_test) -> T_template_test:
@@ -756,6 +820,7 @@ class App(Scaffold):
     def add_template_test(
         self, f: ft.TemplateTestCallable, name: str | None = None
     ) -> None:
+        _logrite_logger.debug(">>> Entering add_template_test(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_test"})
         """Register a function to use as a custom Jinja test.
 
         The :meth:`template_test` decorator can be used to register a function
@@ -768,6 +833,7 @@ class App(Scaffold):
         .. versionadded:: 0.10
         """
         self.jinja_env.tests[name or f.__name__] = f
+        _logrite_logger.debug("<<< Exiting add_template_test(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_test"})
 
     @t.overload
     def template_global(self, name: T_template_global) -> T_template_global: ...
@@ -779,6 +845,7 @@ class App(Scaffold):
     def template_global(
         self, name: T_template_global | str | None = None
     ) -> T_template_global | t.Callable[[T_template_global], T_template_global]:
+        _logrite_logger.debug(">>> Entering template_global(name=<%s>)", type(name).__name__, extra={"event.action": "template_global"})
         """Decorate a function to register it as a custom Jinja global. The name
         is optional. The decorator may be used without parentheses.
 
@@ -798,6 +865,7 @@ class App(Scaffold):
         """
         if callable(name):
             self.add_template_global(name)
+            _logrite_logger.debug("<<< Exiting template_global(name=<%s>)", type(name).__name__, extra={"event.action": "template_global"})
             return name
 
         def decorator(f: T_template_global) -> T_template_global:
@@ -810,6 +878,7 @@ class App(Scaffold):
     def add_template_global(
         self, f: ft.TemplateGlobalCallable, name: str | None = None
     ) -> None:
+        _logrite_logger.debug(">>> Entering add_template_global(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_global"})
         """Register a function to use as a custom Jinja global.
 
         The :meth:`template_global` decorator can be used to register a function
@@ -822,6 +891,7 @@ class App(Scaffold):
         .. versionadded:: 0.10
         """
         self.jinja_env.globals[name or f.__name__] = f
+        _logrite_logger.debug("<<< Exiting add_template_global(f=<%s>,name=<%s>)", type(f).__name__, type(name).__name__, extra={"event.action": "add_template_global"})
 
     @setupmethod
     def teardown_appcontext(self, f: T_teardown) -> T_teardown:
@@ -851,23 +921,28 @@ class App(Scaffold):
 
         .. versionadded:: 0.9
         """
+        _logrite_logger.debug(">>> Entering teardown_appcontext(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_appcontext"})
         self.teardown_appcontext_funcs.append(f)
+        _logrite_logger.debug("<<< Exiting teardown_appcontext(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_appcontext"})
         return f
 
     @setupmethod
     def shell_context_processor(
         self, f: T_shell_context_processor
     ) -> T_shell_context_processor:
+        _logrite_logger.debug(">>> Entering shell_context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "shell_context_processor"})
         """Registers a shell context processor function.
 
         .. versionadded:: 0.11
         """
         self.shell_context_processors.append(f)
+        _logrite_logger.debug("<<< Exiting shell_context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "shell_context_processor"})
         return f
 
     def _find_error_handler(
         self, e: Exception, blueprints: list[str]
     ) -> ft.ErrorHandlerCallable | None:
+        _logrite_logger.debug(">>> Entering _find_error_handler(e=<%s>,blueprints=<%s>)", type(e).__name__, type(blueprints).__name__, extra={"event.action": "_find_error_handler"})
         """Return a registered error handler for an exception in this order:
         blueprint handler for a specific code, app handler for a specific code,
         blueprint handler for an exception class, app handler for an exception
@@ -875,6 +950,7 @@ class App(Scaffold):
         """
         exc_class, code = self._get_exc_class_and_code(type(e))
         names = (*blueprints, None)
+        _logrite_logger.debug("_find_error_handler(e=<%s>,blueprints=<%s>): names → <%s>", type(e).__name__, type(blueprints).__name__, type(names).__name__, extra={"event.action": "_find_error_handler"})
 
         for c in (code, None) if code is not None else (None,):
             for name in names:
@@ -885,9 +961,11 @@ class App(Scaffold):
 
                 for cls in exc_class.__mro__:
                     handler = handler_map.get(cls)
+                    _logrite_logger.debug("_find_error_handler(e=<%s>,blueprints=<%s>): handler → <%s>", type(e).__name__, type(blueprints).__name__, type(handler).__name__, extra={"event.action": "_find_error_handler"})
 
                     if handler is not None:
                         return handler
+        _logrite_logger.debug("<<< Exiting _find_error_handler(e=<%s>,blueprints=<%s>)", type(e).__name__, type(blueprints).__name__, extra={"event.action": "_find_error_handler"})
         return None
 
     def trap_http_exception(self, e: Exception) -> bool:
@@ -907,6 +985,7 @@ class App(Scaffold):
 
         .. versionadded:: 0.8
         """
+        _logrite_logger.debug(">>> Entering trap_http_exception(e=<%s>)", type(e).__name__, extra={"event.action": "trap_http_exception"})
         if self.config["TRAP_HTTP_EXCEPTIONS"]:
             return True
 
@@ -923,6 +1002,7 @@ class App(Scaffold):
         if trap_bad_request:
             return isinstance(e, BadRequest)
 
+        _logrite_logger.debug("<<< Exiting trap_http_exception(e=<%s>)", type(e).__name__, extra={"event.action": "trap_http_exception"})
         return False
 
     should_ignore_error: None = None
@@ -951,11 +1031,14 @@ class App(Scaffold):
         .. versionadded:: 2.2
             Moved from ``flask.redirect``, which calls this method.
         """
-        return _wz_redirect(
+        _logrite_logger.debug(">>> Entering redirect(location=<%s>,code=%s)", type(location).__name__, code, extra={"event.action": "redirect", "logrite.code": code})
+        result = _wz_redirect(
             location,
             code=code,
             Response=self.response_class,  # type: ignore[arg-type]
         )
+        _logrite_logger.debug("<<< Exiting redirect(location=<%s>,code=%s)", type(location).__name__, code, extra={"event.action": "redirect", "logrite.code": code})
+        return result
 
     def inject_url_defaults(self, endpoint: str, values: dict[str, t.Any]) -> None:
         """Injects the URL defaults for the given endpoint directly into
@@ -964,6 +1047,7 @@ class App(Scaffold):
 
         .. versionadded:: 0.7
         """
+        _logrite_logger.debug(">>> Entering inject_url_defaults(endpoint=<%s>,values=<%s>)", type(endpoint).__name__, type(values).__name__, extra={"event.action": "inject_url_defaults"})
         names: t.Iterable[str | None] = (None,)
 
         # url_for may be called outside a request context, parse the
@@ -977,10 +1061,12 @@ class App(Scaffold):
             if name in self.url_default_functions:
                 for func in self.url_default_functions[name]:
                     func(endpoint, values)
+                    _logrite_logger.debug("<<< Exiting inject_url_defaults(endpoint=<%s>,values=<%s>)", type(endpoint).__name__, type(values).__name__, extra={"event.action": "inject_url_defaults"})
 
     def handle_url_build_error(
         self, error: BuildError, endpoint: str, values: dict[str, t.Any]
     ) -> str:
+        _logrite_logger.debug(">>> Entering handle_url_build_error(error=<%s>,endpoint=<%s>,values=<%s>)", type(error).__name__, type(endpoint).__name__, type(values).__name__, extra={"event.action": "handle_url_build_error"})
         """Called by :meth:`.url_for` if a
         :exc:`~werkzeug.routing.BuildError` was raised. If this returns
         a value, it will be returned by ``url_for``, otherwise the error
@@ -999,10 +1085,13 @@ class App(Scaffold):
             try:
                 rv = handler(error, endpoint, values)
             except BuildError as e:
+                _logrite_logger.error("Exception in handle_url_build_error(error=<%s>,endpoint=<%s>,values=<%s>): <%s>", type(error).__name__, type(endpoint).__name__, type(values).__name__, type(e).__name__, extra={"event.action": "handle_url_build_error", "event.category": "process"})
                 # make error available outside except block
                 error = e
             else:
+                _logrite_logger.debug("handle_url_build_error(error=<%s>,endpoint=<%s>,values=<%s>): rv → <%s>", type(error).__name__, type(endpoint).__name__, type(values).__name__, type(rv).__name__, extra={"event.action": "handle_url_build_error"})
                 if rv is not None:
+                    _logrite_logger.debug("<<< Exiting handle_url_build_error(error=<%s>,endpoint=<%s>,values=<%s>)", type(error).__name__, type(endpoint).__name__, type(values).__name__, extra={"event.action": "handle_url_build_error"})
                     return rv
 
         # Re-raise if called with an active exception, otherwise raise
