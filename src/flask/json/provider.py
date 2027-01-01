@@ -9,6 +9,8 @@ import weakref
 from datetime import date
 
 from werkzeug.http import http_date
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from werkzeug.sansio.response import Response
@@ -36,7 +38,9 @@ class JSONProvider:
     """
 
     def __init__(self, app: App) -> None:
+        logger.debug(">>> Entering __init__(app=<%s>)", type(app).__name__, extra={"event.action": "__init__"})
         self._app: App = weakref.proxy(app)
+        logger.debug("<<< Exiting __init__(app=<%s>)", type(app).__name__, extra={"event.action": "__init__"})
 
     def dumps(self, obj: t.Any, **kwargs: t.Any) -> str:
         """Serialize data as JSON.
@@ -44,6 +48,8 @@ class JSONProvider:
         :param obj: The data to serialize.
         :param kwargs: May be passed to the underlying JSON library.
         """
+        logger.debug(">>> Entering dumps(obj=<%s>)", type(obj).__name__, extra={"event.action": "dumps"})
+        logger.debug("<<< Exiting dumps(obj=<%s>)", type(obj).__name__, extra={"event.action": "dumps"})
         raise NotImplementedError
 
     def dump(self, obj: t.Any, fp: t.IO[str], **kwargs: t.Any) -> None:
@@ -54,7 +60,9 @@ class JSONProvider:
             encoding to be valid JSON.
         :param kwargs: May be passed to the underlying JSON library.
         """
+        logger.debug(">>> Entering dump(obj=<%s>,fp=<%s>)", type(obj).__name__, type(fp).__name__, extra={"event.action": "dump"})
         fp.write(self.dumps(obj, **kwargs))
+        logger.debug("<<< Exiting dump(obj=<%s>,fp=<%s>)", type(obj).__name__, type(fp).__name__, extra={"event.action": "dump"})
 
     def loads(self, s: str | bytes, **kwargs: t.Any) -> t.Any:
         """Deserialize data as JSON.
@@ -62,6 +70,8 @@ class JSONProvider:
         :param s: Text or UTF-8 bytes.
         :param kwargs: May be passed to the underlying JSON library.
         """
+        logger.debug(">>> Entering loads(s=<%s>)", type(s).__name__, extra={"event.action": "loads"})
+        logger.debug("<<< Exiting loads(s=<%s>)", type(s).__name__, extra={"event.action": "loads"})
         raise NotImplementedError
 
     def load(self, fp: t.IO[t.AnyStr], **kwargs: t.Any) -> t.Any:
@@ -70,11 +80,15 @@ class JSONProvider:
         :param fp: A file opened for reading text or UTF-8 bytes.
         :param kwargs: May be passed to the underlying JSON library.
         """
-        return self.loads(fp.read(), **kwargs)
+        logger.debug(">>> Entering load(fp=<%s>)", type(fp).__name__, extra={"event.action": "load"})
+        result = self.loads(fp.read(), **kwargs)
+        logger.debug("<<< Exiting load(fp=<%s>)", type(fp).__name__, extra={"event.action": "load"})
+        return result
 
     def _prepare_response_obj(
         self, args: tuple[t.Any, ...], kwargs: dict[str, t.Any]
     ) -> t.Any:
+        logger.debug(">>> Entering _prepare_response_obj(args=<%s>,kwargs=<%s>)", type(args).__name__, type(kwargs).__name__, extra={"event.action": "_prepare_response_obj"})
         if args and kwargs:
             raise TypeError("app.json.response() takes either args or kwargs, not both")
 
@@ -84,6 +98,7 @@ class JSONProvider:
         if len(args) == 1:
             return args[0]
 
+        logger.debug("<<< Exiting _prepare_response_obj(args=<%s>,kwargs=<%s>)", type(args).__name__, type(kwargs).__name__, extra={"event.action": "_prepare_response_obj"})
         return args or kwargs
 
     def response(self, *args: t.Any, **kwargs: t.Any) -> Response:
@@ -101,11 +116,16 @@ class JSONProvider:
             treat as a list to serialize.
         :param kwargs: Treat as a dict to serialize.
         """
+        logger.debug(">>> Entering response()", extra={"event.action": "response"})
         obj = self._prepare_response_obj(args, kwargs)
-        return self._app.response_class(self.dumps(obj), mimetype="application/json")
+        logger.debug("response(): obj → <%s>", type(obj).__name__, extra={"event.action": "response"})
+        result = self._app.response_class(self.dumps(obj), mimetype="application/json")
+        logger.debug("<<< Exiting response()", extra={"event.action": "response"})
+        return result
 
 
 def _default(o: t.Any) -> t.Any:
+    logger.debug(">>> Entering _default(o=<%s>)", type(o).__name__, extra={"event.action": "_default"})
     if isinstance(o, date):
         return http_date(o)
 
@@ -116,7 +136,9 @@ def _default(o: t.Any) -> t.Any:
         return dataclasses.asdict(o)  # type: ignore[arg-type]
 
     if hasattr(o, "__html__"):
-        return str(o.__html__())
+        result = str(o.__html__())
+        logger.debug("<<< Exiting _default(o=<%s>)", type(o).__name__, extra={"event.action": "_default"})
+        return result
 
     raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
 
@@ -176,6 +198,7 @@ class DefaultJSONProvider(JSONProvider):
         kwargs.setdefault("default", self.default)
         kwargs.setdefault("ensure_ascii", self.ensure_ascii)
         kwargs.setdefault("sort_keys", self.sort_keys)
+        logger.debug("dumps(obj=<%s>): kwargs → <%s>", type(obj).__name__, type(kwargs).__name__, extra={"event.action": "dumps"})
         return json.dumps(obj, **kwargs)
 
     def loads(self, s: str | bytes, **kwargs: t.Any) -> t.Any:
@@ -207,6 +230,7 @@ class DefaultJSONProvider(JSONProvider):
 
         if (self.compact is None and self._app.debug) or self.compact is False:
             dump_args.setdefault("indent", 2)
+            logger.debug("response(): dump_args → <%s>", type(dump_args).__name__, extra={"event.action": "response"})
         else:
             dump_args.setdefault("separators", (",", ":"))
 

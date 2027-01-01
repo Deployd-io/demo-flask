@@ -20,6 +20,8 @@ from .globals import current_app
 from .globals import request
 from .globals import session
 from .signals import message_flashed
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from .wrappers import Response
@@ -29,8 +31,12 @@ def get_debug_flag() -> bool:
     """Get whether debug mode should be enabled for the app, indicated by the
     :envvar:`FLASK_DEBUG` environment variable. The default is ``False``.
     """
+    logger.debug(">>> Entering get_debug_flag()", extra={"event.action": "get_debug_flag"})
     val = os.environ.get("FLASK_DEBUG")
-    return bool(val and val.lower() not in {"0", "false", "no"})
+    logger.debug("get_debug_flag(): val → <%s>", type(val).__name__, extra={"event.action": "get_debug_flag"})
+    result = bool(val and val.lower() not in {"0", "false", "no"})
+    logger.debug("<<< Exiting get_debug_flag()", extra={"event.action": "get_debug_flag"})
+    return result
 
 
 def get_load_dotenv(default: bool = True) -> bool:
@@ -40,12 +46,16 @@ def get_load_dotenv(default: bool = True) -> bool:
 
     :param default: What to return if the env var isn't set.
     """
+    logger.debug(">>> Entering get_load_dotenv(default=%s)", default, extra={"event.action": "get_load_dotenv", "logrite.default": default})
     val = os.environ.get("FLASK_SKIP_DOTENV")
+    logger.debug("get_load_dotenv(default=%s): val → <%s>", default, type(val).__name__, extra={"event.action": "get_load_dotenv", "logrite.default": default})
 
     if not val:
         return default
 
-    return val.lower() in ("0", "false", "no")
+    result = val.lower() in ("0", "false", "no")
+    logger.debug("<<< Exiting get_load_dotenv(default=%s)", default, extra={"event.action": "get_load_dotenv", "logrite.default": default})
+    return result
 
 
 @t.overload
@@ -63,6 +73,7 @@ def stream_with_context(
 def stream_with_context(
     generator_or_function: t.Iterator[t.AnyStr] | t.Callable[..., t.Iterator[t.AnyStr]],
 ) -> t.Iterator[t.AnyStr] | t.Callable[[t.Iterator[t.AnyStr]], t.Iterator[t.AnyStr]]:
+    logger.debug(">>> Entering stream_with_context(generator_or_function=<%s>)", type(generator_or_function).__name__, extra={"event.action": "stream_with_context"})
     """Wrap a response generator function so that it runs inside the current
     request context. This keeps :data:`.request`, :data:`.session`, and :data:`.g`
     available, even though at the point the generator runs the request context
@@ -113,17 +124,24 @@ def stream_with_context(
 
     .. versionadded:: 0.9
     """
+    logger.debug("<<< Exiting stream_with_context(generator_or_function=<%s>)", type(generator_or_function).__name__, extra={"event.action": "stream_with_context"})
     try:
         gen = iter(generator_or_function)  # type: ignore[arg-type]
     except TypeError:
+        logger.error("Exception in stream_with_context(generator_or_function=<%s>): TypeError", type(generator_or_function).__name__, extra={"event.action": "stream_with_context", "event.category": "process"})
 
         def decorator(*args: t.Any, **kwargs: t.Any) -> t.Any:
+            logger.debug(">>> Entering decorator()", extra={"event.action": "decorator"})
             gen = generator_or_function(*args, **kwargs)  # type: ignore[operator]
-            return stream_with_context(gen)
+            logger.debug("decorator(): gen → <%s>", type(gen).__name__, extra={"event.action": "decorator"})
+            result = stream_with_context(gen)
+            logger.debug("<<< Exiting decorator()", extra={"event.action": "decorator"})
+            return result
 
         return update_wrapper(decorator, generator_or_function)  # type: ignore[arg-type]
 
     def generator() -> t.Iterator[t.AnyStr]:
+        logger.debug(">>> Entering generator()", extra={"event.action": "generator"})
         if (ctx := _cv_app.get(None)) is None:
             raise RuntimeError(
                 "'stream_with_context' can only be used when a request"
@@ -139,6 +157,7 @@ def stream_with_context(
                 # Clean up in case the user wrapped a WSGI iterator.
                 if hasattr(gen, "close"):
                     gen.close()
+                    logger.debug("<<< Exiting generator()", extra={"event.action": "generator"})
 
     # Execute the generator to the sentinel value. This captures the current
     # context and pushes it to preserve it. Further iteration will yield from
@@ -190,11 +209,14 @@ def make_response(*args: t.Any) -> Response:
 
     .. versionadded:: 0.6
     """
+    logger.debug(">>> Entering make_response()", extra={"event.action": "make_response"})
     if not args:
         return current_app.response_class()
     if len(args) == 1:
         args = args[0]
-    return current_app.make_response(args)
+    result = current_app.make_response(args)
+    logger.debug("<<< Exiting make_response()", extra={"event.action": "make_response"})
+    return result
 
 
 def url_for(
@@ -206,6 +228,7 @@ def url_for(
     _external: bool | None = None,
     **values: t.Any,
 ) -> str:
+    logger.debug(">>> Entering url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s)", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
     """Generate a URL to the given endpoint with the given values.
 
     This requires an active request or application context, and calls
@@ -241,7 +264,7 @@ def url_for(
     .. versionchanged:: 0.9
        Calls ``app.handle_url_build_error`` on build errors.
     """
-    return current_app.url_for(
+    result = current_app.url_for(
         endpoint,
         _anchor=_anchor,
         _method=_method,
@@ -249,11 +272,14 @@ def url_for(
         _external=_external,
         **values,
     )
+    logger.debug("<<< Exiting url_for(endpoint=<%s>,_anchor=<%s>,_method=%s,_scheme=<%s>,_external=%s)", type(endpoint).__name__, type(_anchor).__name__, _method, type(_scheme).__name__, _external, extra={"event.action": "url_for", "logrite._method": _method, "logrite._external": _external})
+    return result
 
 
 def redirect(
     location: str, code: int = 303, Response: type[BaseResponse] | None = None
 ) -> BaseResponse:
+    logger.debug(">>> Entering redirect(location=<%s>,code=%s,Response=<%s>)", type(location).__name__, code, type(Response).__name__, extra={"event.action": "redirect", "logrite.code": code})
     """Create a redirect response object.
 
     If :data:`~flask.current_app` is available, it will use its
@@ -275,7 +301,9 @@ def redirect(
     if (ctx := _cv_app.get(None)) is not None:
         return ctx.app.redirect(location, code=code)
 
-    return _wz_redirect(location, code=code, Response=Response)
+    result = _wz_redirect(location, code=code, Response=Response)
+    logger.debug("<<< Exiting redirect(location=<%s>,code=%s,Response=<%s>)", type(location).__name__, code, type(Response).__name__, extra={"event.action": "redirect", "logrite.code": code})
+    return result
 
 
 def abort(code: int | BaseResponse, *args: t.Any, **kwargs: t.Any) -> t.NoReturn:
@@ -295,10 +323,12 @@ def abort(code: int | BaseResponse, *args: t.Any, **kwargs: t.Any) -> t.NoReturn
         Calls ``current_app.aborter`` if available instead of always
         using Werkzeug's default ``abort``.
     """
+    logger.debug(">>> Entering abort(code=<%s>)", type(code).__name__, extra={"event.action": "abort"})
     if (ctx := _cv_app.get(None)) is not None:
         ctx.app.aborter(code, *args, **kwargs)
 
     _wz_abort(code, *args, **kwargs)
+    logger.debug("<<< Exiting abort(code=<%s>)", type(code).__name__, extra={"event.action": "abort"})
 
 
 def get_template_attribute(template_name: str, attribute: str) -> t.Any:
@@ -320,7 +350,10 @@ def get_template_attribute(template_name: str, attribute: str) -> t.Any:
     :param template_name: the name of the template
     :param attribute: the name of the variable of macro to access
     """
-    return getattr(current_app.jinja_env.get_template(template_name).module, attribute)
+    logger.debug(">>> Entering get_template_attribute(template_name=<%s>,attribute=<%s>)", type(template_name).__name__, type(attribute).__name__, extra={"event.action": "get_template_attribute"})
+    result = getattr(current_app.jinja_env.get_template(template_name).module, attribute)
+    logger.debug("<<< Exiting get_template_attribute(template_name=<%s>,attribute=<%s>)", type(template_name).__name__, type(attribute).__name__, extra={"event.action": "get_template_attribute"})
+    return result
 
 
 def flash(message: str, category: str = "message") -> None:
@@ -338,28 +371,34 @@ def flash(message: str, category: str = "message") -> None:
                      messages and ``'warning'`` for warnings.  However any
                      kind of string can be used as category.
     """
+    logger.debug(">>> Entering flash(message=<%s>,category=<%s>)", type(message).__name__, type(category).__name__, extra={"event.action": "flash"})
     # Original implementation:
     #
     #     session.setdefault('_flashes', []).append((category, message))
+    logger.debug("flash(message=<%s>,category=<%s>): session → <%s>", type(message).__name__, type(category).__name__, type(session).__name__, extra={"event.action": "flash"})
     #
     # This assumed that changes made to mutable structures in the session are
     # always in sync with the session object, which is not true for session
     # implementations that use external storage for keeping their keys/values.
     flashes = session.get("_flashes", [])
+    logger.debug("flash(message=<%s>,category=<%s>): flashes → <%s>", type(message).__name__, type(category).__name__, type(flashes).__name__, extra={"event.action": "flash"})
     flashes.append((category, message))
     session["_flashes"] = flashes
     app = current_app._get_current_object()
+    logger.debug("flash(message=<%s>,category=<%s>): app → <%s>", type(message).__name__, type(category).__name__, type(app).__name__, extra={"event.action": "flash"})
     message_flashed.send(
         app,
         _async_wrapper=app.ensure_sync,
         message=message,
         category=category,
     )
+    logger.debug("<<< Exiting flash(message=<%s>,category=<%s>)", type(message).__name__, type(category).__name__, extra={"event.action": "flash"})
 
 
 def get_flashed_messages(
     with_categories: bool = False, category_filter: t.Iterable[str] = ()
 ) -> list[str] | list[tuple[str, str]]:
+    logger.debug(">>> Entering get_flashed_messages(with_categories=%s,category_filter=<%s>)", with_categories, type(category_filter).__name__, extra={"event.action": "get_flashed_messages", "logrite.with_categories": with_categories})
     """Pulls all flashed messages from the session and returns them.
     Further calls in the same request to the function will return
     the same messages.  By default just the messages are returned,
@@ -389,18 +428,23 @@ def get_flashed_messages(
                             categories in the list will be returned.
     """
     flashes = app_ctx._flashes
+    logger.debug("get_flashed_messages(with_categories=%s,category_filter=<%s>): flashes → <%s>", with_categories, type(category_filter).__name__, type(flashes).__name__, extra={"event.action": "get_flashed_messages", "logrite.with_categories": with_categories})
     if flashes is None:
         flashes = session.pop("_flashes") if "_flashes" in session else []
         app_ctx._flashes = flashes
+        logger.debug("get_flashed_messages(with_categories=%s,category_filter=<%s>): app_ctx._flashes → <%s>", with_categories, type(category_filter).__name__, type(app_ctx._flashes).__name__, extra={"event.action": "get_flashed_messages", "logrite.with_categories": with_categories})
     if category_filter:
         flashes = list(filter(lambda f: f[0] in category_filter, flashes))
     if not with_categories:
         return [x[1] for x in flashes]
+    logger.debug("<<< Exiting get_flashed_messages(with_categories=%s,category_filter=<%s>)", with_categories, type(category_filter).__name__, extra={"event.action": "get_flashed_messages", "logrite.with_categories": with_categories})
     return flashes
 
 
 def _prepare_send_file_kwargs(**kwargs: t.Any) -> dict[str, t.Any]:
+    logger.debug(">>> Entering _prepare_send_file_kwargs()", extra={"event.action": "_prepare_send_file_kwargs"})
     ctx = app_ctx._get_current_object()
+    logger.debug("_prepare_send_file_kwargs(): ctx → <%s>", type(ctx).__name__, extra={"event.action": "_prepare_send_file_kwargs"})
 
     if kwargs.get("max_age") is None:
         kwargs["max_age"] = ctx.app.get_send_file_max_age
@@ -411,6 +455,7 @@ def _prepare_send_file_kwargs(**kwargs: t.Any) -> dict[str, t.Any]:
         response_class=ctx.app.response_class,
         _root_path=ctx.app.root_path,
     )
+    logger.debug("<<< Exiting _prepare_send_file_kwargs()", extra={"event.action": "_prepare_send_file_kwargs"})
     return kwargs
 
 
@@ -424,6 +469,7 @@ def send_file(
     last_modified: datetime | int | float | None = None,
     max_age: None | (int | t.Callable[[str | None], int | None]) = None,
 ) -> Response:
+    logger.debug(">>> Entering send_file(path_or_file=<%s>,mimetype=<%s>,as_attachment=%s,download_name=<%s>,conditional=%s,etag=<%s>,last_modified=<%s>,max_age=<%s>)", type(path_or_file).__name__, type(mimetype).__name__, as_attachment, type(download_name).__name__, conditional, type(etag).__name__, type(last_modified).__name__, type(max_age).__name__, extra={"event.action": "send_file", "logrite.as_attachment": as_attachment, "logrite.conditional": conditional})
     """Send the contents of a file to the client.
 
     The first argument can be a file path or a file-like object. Paths
@@ -525,7 +571,7 @@ def send_file(
 
     .. versionadded:: 0.2
     """
-    return werkzeug.utils.send_file(  # type: ignore[return-value]
+    result = werkzeug.utils.send_file(  # type: ignore[return-value]
         **_prepare_send_file_kwargs(
             path_or_file=path_or_file,
             environ=request.environ,
@@ -538,6 +584,8 @@ def send_file(
             max_age=max_age,
         )
     )
+    logger.debug("<<< Exiting send_file(path_or_file=<%s>,mimetype=<%s>,as_attachment=%s,download_name=<%s>,conditional=%s,etag=<%s>,last_modified=<%s>,max_age=<%s>)", type(path_or_file).__name__, type(mimetype).__name__, as_attachment, type(download_name).__name__, conditional, type(etag).__name__, type(last_modified).__name__, type(max_age).__name__, extra={"event.action": "send_file", "logrite.as_attachment": as_attachment, "logrite.conditional": conditional})
+    return result
 
 
 def send_from_directory(
@@ -545,6 +593,7 @@ def send_from_directory(
     path: os.PathLike[str] | str,
     **kwargs: t.Any,
 ) -> Response:
+    logger.debug(">>> Entering send_from_directory(directory=<%s>,path=<%s>)", type(directory).__name__, type(path).__name__, extra={"event.action": "send_from_directory"})
     """Send a file from within a directory using :func:`send_file`.
 
     .. code-block:: python
@@ -579,9 +628,11 @@ def send_from_directory(
 
     .. versionadded:: 0.5
     """
-    return werkzeug.utils.send_from_directory(  # type: ignore[return-value]
+    result = werkzeug.utils.send_from_directory(  # type: ignore[return-value]
         directory, path, **_prepare_send_file_kwargs(**kwargs)
     )
+    logger.debug("<<< Exiting send_from_directory(directory=<%s>,path=<%s>)", type(directory).__name__, type(path).__name__, extra={"event.action": "send_from_directory"})
+    return result
 
 
 def get_root_path(import_name: str) -> str:
@@ -593,6 +644,7 @@ def get_root_path(import_name: str) -> str:
 
     :meta private:
     """
+    logger.debug(">>> Entering get_root_path(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "get_root_path"})
     # Module already imported and has a file attribute. Use that first.
     mod = sys.modules.get(import_name)
 
@@ -606,6 +658,7 @@ def get_root_path(import_name: str) -> str:
         if spec is None:
             raise ValueError
     except (ImportError, ValueError):
+        logger.error("Exception in get_root_path(import_name=<%s>): ImportError,ValueError", type(import_name).__name__, extra={"event.action": "get_root_path", "event.category": "process"})
         loader = None
     else:
         loader = spec.loader
@@ -638,16 +691,20 @@ def get_root_path(import_name: str) -> str:
             )
 
     # filepath is import_name.py for a module, or __init__.py for a package.
-    return os.path.dirname(os.path.abspath(filepath))  # type: ignore[no-any-return]
+    result = os.path.dirname(os.path.abspath(filepath))  # type: ignore[no-any-return]
+    logger.debug("<<< Exiting get_root_path(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "get_root_path"})
+    return result
 
 
 @cache
 def _split_blueprint_path(name: str) -> list[str]:
+    logger.debug(">>> Entering _split_blueprint_path(name=<%s>)", type(name).__name__, extra={"event.action": "_split_blueprint_path"})
     out: list[str] = [name]
 
     if "." in name:
         out.extend(_split_blueprint_path(name.rpartition(".")[0]))
 
+    logger.debug("<<< Exiting _split_blueprint_path(name=<%s>)", type(name).__name__, extra={"event.action": "_split_blueprint_path"})
     return out
 
 
@@ -657,10 +714,14 @@ class _CollectErrors:
     """
 
     def __init__(self) -> None:
+        logger.debug(">>> Entering __init__()", extra={"event.action": "__init__"})
         self.errors: list[BaseException] = []
+        logger.debug("<<< Exiting __init__()", extra={"event.action": "__init__"})
 
     def __enter__(self) -> None:
+        logger.debug(">>> Entering __enter__()", extra={"event.action": "__enter__"})
         pass
+        logger.debug("<<< Exiting __enter__()", extra={"event.action": "__enter__"})
 
     def __exit__(
         self,
@@ -668,15 +729,19 @@ class _CollectErrors:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> bool:
+        logger.debug(">>> Entering __exit__(exc_type=<%s>,exc_val=<%s>,exc_tb=<%s>)", type(exc_type).__name__, type(exc_val).__name__, type(exc_tb).__name__, extra={"event.action": "__exit__"})
         if exc_val is not None:
             self.errors.append(exc_val)
 
+        logger.debug("<<< Exiting __exit__(exc_type=<%s>,exc_val=<%s>,exc_tb=<%s>)", type(exc_type).__name__, type(exc_val).__name__, type(exc_tb).__name__, extra={"event.action": "__exit__"})
         return True
 
     def raise_any(self, message: str) -> None:
         """Raise if any errors were collected."""
+        logger.debug(">>> Entering raise_any(message=<%s>)", type(message).__name__, extra={"event.action": "raise_any"})
         if self.errors:
             if sys.version_info >= (3, 11):
                 raise BaseExceptionGroup(message, self.errors)  # noqa: F821
             else:
+                logger.debug("<<< Exiting raise_any(message=<%s>)", type(message).__name__, extra={"event.action": "raise_any"})
                 raise self.errors[0]
