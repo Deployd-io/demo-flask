@@ -17,6 +17,8 @@ from werkzeug.utils import cached_property
 from .. import typing as ft
 from ..helpers import get_root_path
 from ..templating import _default_template_ctx_processor
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from click import Group
@@ -40,11 +42,16 @@ T_route = t.TypeVar("T_route", bound=ft.RouteCallable)
 
 
 def setupmethod(f: F) -> F:
+    logger.debug(">>> Entering setupmethod(f=<%s>)", type(f).__name__, extra={"event.action": "setupmethod"})
     f_name = f.__name__
+    logger.debug("<<< Exiting setupmethod(f=<%s>)", type(f).__name__, extra={"event.action": "setupmethod"})
 
     def wrapper_func(self: Scaffold, *args: t.Any, **kwargs: t.Any) -> t.Any:
+        logger.debug(">>> Entering wrapper_func()", extra={"event.action": "wrapper_func"})
         self._check_setup_finished(f_name)
-        return f(self, *args, **kwargs)
+        result = f(self, *args, **kwargs)
+        logger.debug("<<< Exiting wrapper_func()", extra={"event.action": "wrapper_func"})
+        return result
 
     return t.cast(F, update_wrapper(wrapper_func, f))
 
@@ -80,17 +87,22 @@ class Scaffold:
         template_folder: str | os.PathLike[str] | None = None,
         root_path: str | None = None,
     ):
+        logger.debug(">>> Entering __init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>)", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, extra={"event.action": "__init__"})
         #: The name of the package or module that this object belongs
         #: to. Do not change this once it is set by the constructor.
         self.import_name = import_name
+        logger.debug("__init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>): self.import_name → <%s>", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, type(import_name).__name__, extra={"event.action": "__init__"})
 
         self.static_folder = static_folder
+        logger.debug("__init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>): self.static_folder → <%s>", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, type(static_folder).__name__, extra={"event.action": "__init__"})
         self.static_url_path = static_url_path
+        logger.debug("__init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>): self.static_url_path → <%s>", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, type(static_url_path).__name__, extra={"event.action": "__init__"})
 
         #: The path to the templates folder, relative to
         #: :attr:`root_path`, to add to the template loader. ``None`` if
         #: templates should not be added.
         self.template_folder = template_folder
+        logger.debug("__init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>): self.template_folder → <%s>", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, type(template_folder).__name__, extra={"event.action": "__init__"})
 
         if root_path is None:
             root_path = get_root_path(self.import_name)
@@ -98,6 +110,7 @@ class Scaffold:
         #: Absolute path to the package on the filesystem. Used to look
         #: up resources contained in the package.
         self.root_path = root_path
+        logger.debug("__init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>): self.root_path → <%s>", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, type(root_path).__name__, extra={"event.action": "__init__"})
 
         #: A dictionary mapping endpoint names to view functions.
         #:
@@ -213,11 +226,14 @@ class Scaffold:
         self.url_default_functions: dict[
             ft.AppOrBlueprintKey, list[ft.URLDefaultCallable]
         ] = defaultdict(list)
+        logger.debug("<<< Exiting __init__(import_name=<%s>,static_folder=<%s>,static_url_path=<%s>,template_folder=<%s>,root_path=<%s>)", type(import_name).__name__, type(static_folder).__name__, type(static_url_path).__name__, type(template_folder).__name__, type(root_path).__name__, extra={"event.action": "__init__"})
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self.name!r}>"
 
     def _check_setup_finished(self, f_name: str) -> None:
+        logger.debug(">>> Entering _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
+        logger.debug("<<< Exiting _check_setup_finished(f_name=<%s>)", type(f_name).__name__, extra={"event.action": "_check_setup_finished"})
         raise NotImplementedError
 
     @property
@@ -225,17 +241,23 @@ class Scaffold:
         """The absolute path to the configured static folder. ``None``
         if no static folder is set.
         """
+        logger.debug(">>> Entering static_folder()", extra={"event.action": "static_folder"})
         if self._static_folder is not None:
             return os.path.join(self.root_path, self._static_folder)
         else:
+            logger.debug("<<< Exiting static_folder()", extra={"event.action": "static_folder"})
             return None
 
     @static_folder.setter
     def static_folder(self, value: str | os.PathLike[str] | None) -> None:
+        logger.debug(">>> Entering static_folder(value=<%s>)", type(value).__name__, extra={"event.action": "static_folder"})
         if value is not None:
             value = os.fspath(value).rstrip(r"\/")
+            logger.debug("static_folder(value=<%s>): value → <%s>", type(value).__name__, type(value).__name__, extra={"event.action": "static_folder"})
 
         self._static_folder = value
+        logger.debug("static_folder(value=<%s>): self._static_folder → <%s>", type(value).__name__, type(value).__name__, extra={"event.action": "static_folder"})
+        logger.debug("<<< Exiting static_folder(value=<%s>)", type(value).__name__, extra={"event.action": "static_folder"})
 
     @property
     def has_static_folder(self) -> bool:
@@ -243,6 +265,8 @@ class Scaffold:
 
         .. versionadded:: 0.5
         """
+        logger.debug(">>> Entering has_static_folder()", extra={"event.action": "has_static_folder"})
+        logger.debug("<<< Exiting has_static_folder()", extra={"event.action": "has_static_folder"})
         return self.static_folder is not None
 
     @property
@@ -252,6 +276,7 @@ class Scaffold:
         If it was not configured during init, it is derived from
         :attr:`static_folder`.
         """
+        logger.debug(">>> Entering static_url_path()", extra={"event.action": "static_url_path"})
         if self._static_url_path is not None:
             return self._static_url_path
 
@@ -259,14 +284,19 @@ class Scaffold:
             basename = os.path.basename(self.static_folder)
             return f"/{basename}".rstrip("/")
 
+        logger.debug("<<< Exiting static_url_path()", extra={"event.action": "static_url_path"})
         return None
 
     @static_url_path.setter
     def static_url_path(self, value: str | None) -> None:
+        logger.debug(">>> Entering static_url_path(value=<%s>)", type(value).__name__, extra={"event.action": "static_url_path"})
         if value is not None:
             value = value.rstrip("/")
+            logger.debug("static_url_path(value=<%s>): value → <%s>", type(value).__name__, type(value).__name__, extra={"event.action": "static_url_path"})
 
         self._static_url_path = value
+        logger.debug("static_url_path(value=<%s>): self._static_url_path → <%s>", type(value).__name__, type(value).__name__, extra={"event.action": "static_url_path"})
+        logger.debug("<<< Exiting static_url_path(value=<%s>)", type(value).__name__, extra={"event.action": "static_url_path"})
 
     @cached_property
     def jinja_loader(self) -> BaseLoader | None:
@@ -276,9 +306,11 @@ class Scaffold:
 
         .. versionadded:: 0.5
         """
+        logger.debug(">>> Entering jinja_loader()", extra={"event.action": "jinja_loader"})
         if self.template_folder is not None:
             return FileSystemLoader(os.path.join(self.root_path, self.template_folder))
         else:
+            logger.debug("<<< Exiting jinja_loader()", extra={"event.action": "jinja_loader"})
             return None
 
     def _method_route(
@@ -287,10 +319,13 @@ class Scaffold:
         rule: str,
         options: dict[str, t.Any],
     ) -> t.Callable[[T_route], T_route]:
+        logger.debug(">>> Entering _method_route(method=%s,rule=<%s>,options=<%s>)", method, type(rule).__name__, type(options).__name__, extra={"event.action": "_method_route", "logrite.method": method})
         if "methods" in options:
             raise TypeError("Use the 'route' decorator to use the 'methods' argument.")
 
-        return self.route(rule, methods=[method], **options)
+        result = self.route(rule, methods=[method], **options)
+        logger.debug("<<< Exiting _method_route(method=%s,rule=<%s>,options=<%s>)", method, type(rule).__name__, type(options).__name__, extra={"event.action": "_method_route", "logrite.method": method})
+        return result
 
     @setupmethod
     def get(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -298,7 +333,10 @@ class Scaffold:
 
         .. versionadded:: 2.0
         """
-        return self._method_route("GET", rule, options)
+        logger.debug(">>> Entering get(rule=<%s>)", type(rule).__name__, extra={"event.action": "get"})
+        result = self._method_route("GET", rule, options)
+        logger.debug("<<< Exiting get(rule=<%s>)", type(rule).__name__, extra={"event.action": "get"})
+        return result
 
     @setupmethod
     def query(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -306,7 +344,10 @@ class Scaffold:
 
         .. versionadded:: 3.2
         """
-        return self._method_route("QUERY", rule, options)
+        logger.debug(">>> Entering query(rule=<%s>)", type(rule).__name__, extra={"event.action": "query"})
+        result = self._method_route("QUERY", rule, options)
+        logger.debug("<<< Exiting query(rule=<%s>)", type(rule).__name__, extra={"event.action": "query"})
+        return result
 
     @setupmethod
     def post(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -314,7 +355,10 @@ class Scaffold:
 
         .. versionadded:: 2.0
         """
-        return self._method_route("POST", rule, options)
+        logger.debug(">>> Entering post(rule=<%s>)", type(rule).__name__, extra={"event.action": "post"})
+        result = self._method_route("POST", rule, options)
+        logger.debug("<<< Exiting post(rule=<%s>)", type(rule).__name__, extra={"event.action": "post"})
+        return result
 
     @setupmethod
     def put(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -322,7 +366,10 @@ class Scaffold:
 
         .. versionadded:: 2.0
         """
-        return self._method_route("PUT", rule, options)
+        logger.debug(">>> Entering put(rule=<%s>)", type(rule).__name__, extra={"event.action": "put"})
+        result = self._method_route("PUT", rule, options)
+        logger.debug("<<< Exiting put(rule=<%s>)", type(rule).__name__, extra={"event.action": "put"})
+        return result
 
     @setupmethod
     def delete(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -330,7 +377,10 @@ class Scaffold:
 
         .. versionadded:: 2.0
         """
-        return self._method_route("DELETE", rule, options)
+        logger.debug(">>> Entering delete(rule=<%s>)", type(rule).__name__, extra={"event.action": "delete"})
+        result = self._method_route("DELETE", rule, options)
+        logger.debug("<<< Exiting delete(rule=<%s>)", type(rule).__name__, extra={"event.action": "delete"})
+        return result
 
     @setupmethod
     def patch(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -338,7 +388,10 @@ class Scaffold:
 
         .. versionadded:: 2.0
         """
-        return self._method_route("PATCH", rule, options)
+        logger.debug(">>> Entering patch(rule=<%s>)", type(rule).__name__, extra={"event.action": "patch"})
+        result = self._method_route("PATCH", rule, options)
+        logger.debug("<<< Exiting patch(rule=<%s>)", type(rule).__name__, extra={"event.action": "patch"})
+        return result
 
     @setupmethod
     def route(self, rule: str, **options: t.Any) -> t.Callable[[T_route], T_route]:
@@ -364,10 +417,15 @@ class Scaffold:
         :param options: Extra options passed to the
             :class:`~werkzeug.routing.Rule` object.
         """
+        logger.debug(">>> Entering route(rule=<%s>)", type(rule).__name__, extra={"event.action": "route"})
 
+        logger.debug("<<< Exiting route(rule=<%s>)", type(rule).__name__, extra={"event.action": "route"})
         def decorator(f: T_route) -> T_route:
+            logger.debug(">>> Entering decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             endpoint = options.pop("endpoint", None)
+            logger.debug("decorator(f=<%s>): endpoint → <%s>", type(f).__name__, type(endpoint).__name__, extra={"event.action": "decorator"})
             self.add_url_rule(rule, endpoint, f, **options)
+            logger.debug("<<< Exiting decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             return f
 
         return decorator
@@ -381,6 +439,7 @@ class Scaffold:
         provide_automatic_options: bool | None = None,
         **options: t.Any,
     ) -> None:
+        logger.debug(">>> Entering add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         """Register a rule for routing incoming requests and building
         URLs. The :meth:`route` decorator is a shortcut to call this
         with the ``view_func`` argument. These are equivalent:
@@ -438,6 +497,7 @@ class Scaffold:
         :param options: Extra options passed to the
             :class:`~werkzeug.routing.Rule` object.
         """
+        logger.debug("<<< Exiting add_url_rule(rule=<%s>,endpoint=<%s>,view_func=<%s>,provide_automatic_options=%s)", type(rule).__name__, type(endpoint).__name__, type(view_func).__name__, provide_automatic_options, extra={"event.action": "add_url_rule", "logrite.provide_automatic_options": provide_automatic_options})
         raise NotImplementedError
 
     @setupmethod
@@ -457,7 +517,9 @@ class Scaffold:
         :param endpoint: The endpoint name to associate with the view
             function.
         """
+        logger.debug(">>> Entering endpoint(endpoint=<%s>)", type(endpoint).__name__, extra={"event.action": "endpoint"})
 
+        logger.debug("<<< Exiting endpoint(endpoint=<%s>)", type(endpoint).__name__, extra={"event.action": "endpoint"})
         def decorator(f: F) -> F:
             self.view_functions[endpoint] = f
             return f
@@ -488,7 +550,9 @@ class Scaffold:
         every request that the blueprint handles. To register with a blueprint and
         execute before every request, use :meth:`.Blueprint.before_app_request`.
         """
+        logger.debug(">>> Entering before_request(f=<%s>)", type(f).__name__, extra={"event.action": "before_request"})
         self.before_request_funcs.setdefault(None, []).append(f)
+        logger.debug("<<< Exiting before_request(f=<%s>)", type(f).__name__, extra={"event.action": "before_request"})
         return f
 
     @setupmethod
@@ -509,7 +573,9 @@ class Scaffold:
         every request that the blueprint handles. To register with a blueprint and
         execute after every request, use :meth:`.Blueprint.after_app_request`.
         """
+        logger.debug(">>> Entering after_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_request"})
         self.after_request_funcs.setdefault(None, []).append(f)
+        logger.debug("<<< Exiting after_request(f=<%s>)", type(f).__name__, extra={"event.action": "after_request"})
         return f
 
     @setupmethod
@@ -543,7 +609,9 @@ class Scaffold:
         every request that the blueprint handles. To register with a blueprint and
         execute after every request, use :meth:`.Blueprint.teardown_app_request`.
         """
+        logger.debug(">>> Entering teardown_request(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_request"})
         self.teardown_request_funcs.setdefault(None, []).append(f)
+        logger.debug("<<< Exiting teardown_request(f=<%s>)", type(f).__name__, extra={"event.action": "teardown_request"})
         return f
 
     @setupmethod
@@ -551,6 +619,7 @@ class Scaffold:
         self,
         f: T_template_context_processor,
     ) -> T_template_context_processor:
+        logger.debug(">>> Entering context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "context_processor"})
         """Registers a template context processor function. These functions run before
         rendering a template. The keys of the returned dict are added as variables
         available in the template.
@@ -561,6 +630,7 @@ class Scaffold:
         and affect every template, use :meth:`.Blueprint.app_context_processor`.
         """
         self.template_context_processors[None].append(f)
+        logger.debug("<<< Exiting context_processor(f=<%s>)", type(f).__name__, extra={"event.action": "context_processor"})
         return f
 
     @setupmethod
@@ -568,6 +638,7 @@ class Scaffold:
         self,
         f: T_url_value_preprocessor,
     ) -> T_url_value_preprocessor:
+        logger.debug(">>> Entering url_value_preprocessor(f=<%s>)", type(f).__name__, extra={"event.action": "url_value_preprocessor"})
         """Register a URL value preprocessor function for all view
         functions in the application. These functions will be called before the
         :meth:`before_request` functions.
@@ -586,6 +657,7 @@ class Scaffold:
         every request, use :meth:`.Blueprint.app_url_value_preprocessor`.
         """
         self.url_value_preprocessors[None].append(f)
+        logger.debug("<<< Exiting url_value_preprocessor(f=<%s>)", type(f).__name__, extra={"event.action": "url_value_preprocessor"})
         return f
 
     @setupmethod
@@ -599,13 +671,16 @@ class Scaffold:
         requests that the blueprint handles. To register with a blueprint and affect
         every request, use :meth:`.Blueprint.app_url_defaults`.
         """
+        logger.debug(">>> Entering url_defaults(f=<%s>)", type(f).__name__, extra={"event.action": "url_defaults"})
         self.url_default_functions[None].append(f)
+        logger.debug("<<< Exiting url_defaults(f=<%s>)", type(f).__name__, extra={"event.action": "url_defaults"})
         return f
 
     @setupmethod
     def errorhandler(
         self, code_or_exception: type[Exception] | int
     ) -> t.Callable[[T_error_handler], T_error_handler]:
+        logger.debug(">>> Entering errorhandler(code_or_exception=<%s>)", type(code_or_exception).__name__, extra={"event.action": "errorhandler"})
         """Register a function to handle errors by code or exception class.
 
         A decorator that is used to register a function given an
@@ -639,6 +714,7 @@ class Scaffold:
         :param code_or_exception: the code as integer for the handler, or
                                   an arbitrary exception
         """
+        logger.debug("<<< Exiting errorhandler(code_or_exception=<%s>)", type(code_or_exception).__name__, extra={"event.action": "errorhandler"})
 
         def decorator(f: T_error_handler) -> T_error_handler:
             self.register_error_handler(code_or_exception, f)
@@ -652,6 +728,7 @@ class Scaffold:
         code_or_exception: type[Exception] | int,
         f: ft.ErrorHandlerCallable,
     ) -> None:
+        logger.debug(">>> Entering register_error_handler(code_or_exception=<%s>,f=<%s>)", type(code_or_exception).__name__, type(f).__name__, extra={"event.action": "register_error_handler"})
         """Alternative error attach function to the :meth:`errorhandler`
         decorator that is more straightforward to use for non decorator
         usage.
@@ -660,11 +737,13 @@ class Scaffold:
         """
         exc_class, code = self._get_exc_class_and_code(code_or_exception)
         self.error_handler_spec[None][code][exc_class] = f
+        logger.debug("<<< Exiting register_error_handler(code_or_exception=<%s>,f=<%s>)", type(code_or_exception).__name__, type(f).__name__, extra={"event.action": "register_error_handler"})
 
     @staticmethod
     def _get_exc_class_and_code(
         exc_class_or_code: type[Exception] | int,
     ) -> tuple[type[Exception], int | None]:
+        logger.debug(">>> Entering _get_exc_class_and_code(exc_class_or_code=<%s>)", type(exc_class_or_code).__name__, extra={"event.action": "_get_exc_class_and_code"})
         """Get the exception class being handled. For HTTP status codes
         or ``HTTPException`` subclasses, return both the exception and
         status code.
@@ -678,6 +757,7 @@ class Scaffold:
             try:
                 exc_class = default_exceptions[exc_class_or_code]
             except KeyError:
+                logger.error("Exception in _get_exc_class_and_code(exc_class_or_code=<%s>): KeyError", type(exc_class_or_code).__name__, extra={"event.action": "_get_exc_class_and_code", "event.category": "process"})
                 raise ValueError(
                     f"'{exc_class_or_code}' is not a recognized HTTP"
                     " error code. Use a subclass of HTTPException with"
@@ -703,6 +783,7 @@ class Scaffold:
         if issubclass(exc_class, HTTPException):
             return exc_class, exc_class.code
         else:
+            logger.debug("<<< Exiting _get_exc_class_and_code(exc_class_or_code=<%s>)", type(exc_class_or_code).__name__, extra={"event.action": "_get_exc_class_and_code"})
             return exc_class, None
 
 
@@ -710,20 +791,25 @@ def _endpoint_from_view_func(view_func: ft.RouteCallable) -> str:
     """Internal helper that returns the default endpoint for a given
     function.  This always is the function name.
     """
+    logger.debug(">>> Entering _endpoint_from_view_func(view_func=<%s>)", type(view_func).__name__, extra={"event.action": "_endpoint_from_view_func"})
     assert view_func is not None, "expected view func if endpoint is not provided."
+    logger.debug("<<< Exiting _endpoint_from_view_func(view_func=<%s>)", type(view_func).__name__, extra={"event.action": "_endpoint_from_view_func"})
     return view_func.__name__
 
 
 def _find_package_path(import_name: str) -> str:
     """Find the path that contains the package or module."""
+    logger.debug(">>> Entering _find_package_path(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "_find_package_path"})
     root_mod_name, _, _ = import_name.partition(".")
 
     try:
         root_spec = importlib.util.find_spec(root_mod_name)
+        logger.debug("_find_package_path(import_name=<%s>): root_spec → <%s>", type(import_name).__name__, type(root_spec).__name__, extra={"event.action": "_find_package_path"})
 
         if root_spec is None:
             raise ValueError("not found")
     except (ImportError, ValueError):
+        logger.error("Exception in _find_package_path(import_name=<%s>): ImportError,ValueError", type(import_name).__name__, extra={"event.action": "_find_package_path", "event.category": "process"})
         # ImportError: the machinery told us it does not exist
         # ValueError:
         #    - the module name was invalid
@@ -756,7 +842,9 @@ def _find_package_path(import_name: str) -> str:
             return os.path.dirname(os.path.dirname(root_spec.origin))
     else:
         # module
-        return os.path.dirname(root_spec.origin)  # type: ignore[type-var, return-value]
+        result = os.path.dirname(root_spec.origin)  # type: ignore[type-var, return-value]
+        logger.debug("<<< Exiting _find_package_path(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "_find_package_path"})
+        return result
 
 
 def find_package(import_name: str) -> tuple[str | None, str]:
@@ -772,8 +860,11 @@ def find_package(import_name: str) -> tuple[str | None, str]:
     for import. If the package is not installed, it's assumed that the
     package was imported from the current working directory.
     """
+    logger.debug(">>> Entering find_package(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "find_package"})
     package_path = _find_package_path(import_name)
+    logger.debug("find_package(import_name=<%s>): package_path → <%s>", type(import_name).__name__, type(package_path).__name__, extra={"event.action": "find_package"})
     py_prefix = os.path.abspath(sys.prefix)
+    logger.debug("find_package(import_name=<%s>): py_prefix → <%s>", type(import_name).__name__, type(py_prefix).__name__, extra={"event.action": "find_package"})
 
     # installed to the system
     if pathlib.PurePath(package_path).is_relative_to(py_prefix):
@@ -797,4 +888,5 @@ def find_package(import_name: str) -> tuple[str | None, str]:
         return site_parent, package_path
 
     # not installed
+    logger.debug("<<< Exiting find_package(import_name=<%s>)", type(import_name).__name__, extra={"event.action": "find_package"})
     return None, package_path

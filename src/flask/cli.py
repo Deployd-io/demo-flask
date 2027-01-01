@@ -23,6 +23,8 @@ from werkzeug.utils import import_string
 from .globals import current_app
 from .helpers import get_debug_flag
 from .helpers import get_load_dotenv
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
     import ssl
@@ -42,11 +44,13 @@ def find_best_app(module: ModuleType) -> Flask:
     """Given a module instance this tries to find the best possible
     application in the module or raises an exception.
     """
+    logger.debug(">>> Entering find_best_app(module=<%s>)", type(module).__name__, extra={"event.action": "find_best_app"})
     from . import Flask
 
     # Search for the most common names first.
     for attr_name in ("app", "application"):
         app = getattr(module, attr_name, None)
+        logger.debug("find_best_app(module=<%s>): app → <%s>", type(module).__name__, type(app).__name__, extra={"event.action": "find_best_app"})
 
         if isinstance(app, Flask):
             return app
@@ -72,8 +76,10 @@ def find_best_app(module: ModuleType) -> Flask:
                 app = app_factory()
 
                 if isinstance(app, Flask):
+                    logger.debug("<<< Exiting find_best_app(module=<%s>)", type(module).__name__, extra={"event.action": "find_best_app"})
                     return app
             except TypeError as e:
+                logger.error("Exception in find_best_app(module=<%s>): <%s>", type(module).__name__, type(e).__name__, extra={"event.action": "find_best_app", "event.category": "process"})
                 if not _called_with_wrong_args(app_factory):
                     raise
 
@@ -99,6 +105,7 @@ def _called_with_wrong_args(f: t.Callable[..., Flask]) -> bool:
     :param f: The function that was called.
     :return: ``True`` if the call failed.
     """
+    logger.debug(">>> Entering _called_with_wrong_args(f=<%s>)", type(f).__name__, extra={"event.action": "_called_with_wrong_args"})
     tb = sys.exc_info()[2]
 
     try:
@@ -110,6 +117,7 @@ def _called_with_wrong_args(f: t.Callable[..., Flask]) -> bool:
             tb = tb.tb_next
 
         # Didn't reach the function.
+        logger.debug("<<< Exiting _called_with_wrong_args(f=<%s>)", type(f).__name__, extra={"event.action": "_called_with_wrong_args"})
         return True
     finally:
         # Delete tb to break a circular reference.
@@ -121,6 +129,7 @@ def find_app_by_string(module: ModuleType, app_name: str) -> Flask:
     """Check if the given string is a variable name or a function. Call
     a function to get the app instance, or return the variable directly.
     """
+    logger.debug(">>> Entering find_app_by_string(module=<%s>,app_name=<%s>)", type(module).__name__, type(app_name).__name__, extra={"event.action": "find_app_by_string"})
     from . import Flask
 
     # Parse app_name as a single expression to determine if it's a valid
@@ -128,13 +137,16 @@ def find_app_by_string(module: ModuleType, app_name: str) -> Flask:
     try:
         expr = ast.parse(app_name.strip(), mode="eval").body
     except SyntaxError:
+        logger.error("Exception in find_app_by_string(module=<%s>,app_name=<%s>): SyntaxError", type(module).__name__, type(app_name).__name__, extra={"event.action": "find_app_by_string", "event.category": "process"})
         raise NoAppException(
             f"Failed to parse {app_name!r} as an attribute name or function call."
         ) from None
 
     if isinstance(expr, ast.Name):
         name = expr.id
+        logger.debug("find_app_by_string(module=<%s>,app_name=<%s>): name → <%s>", type(module).__name__, type(app_name).__name__, type(name).__name__, extra={"event.action": "find_app_by_string"})
         args = []
+        logger.debug("find_app_by_string(module=<%s>,app_name=<%s>): args → <%s>", type(module).__name__, type(app_name).__name__, type(args).__name__, extra={"event.action": "find_app_by_string"})
         kwargs = {}
     elif isinstance(expr, ast.Call):
         # Ensure the function name is an attribute name only.
@@ -154,6 +166,7 @@ def find_app_by_string(module: ModuleType, app_name: str) -> Flask:
                 if kw.arg is not None
             }
         except ValueError:
+            logger.error("Exception in find_app_by_string(module=<%s>,app_name=<%s>): ValueError", type(module).__name__, type(app_name).__name__, extra={"event.action": "find_app_by_string", "event.category": "process"})
             # literal_eval gives cryptic error messages, show a generic
             # message with the full expression instead.
             raise NoAppException(
@@ -167,6 +180,7 @@ def find_app_by_string(module: ModuleType, app_name: str) -> Flask:
     try:
         attr = getattr(module, name)
     except AttributeError as e:
+        logger.error("Exception in find_app_by_string(module=<%s>,app_name=<%s>): <%s>", type(module).__name__, type(app_name).__name__, type(e).__name__, extra={"event.action": "find_app_by_string", "event.category": "process"})
         raise NoAppException(
             f"Failed to find attribute {name!r} in {module.__name__!r}."
         ) from e
@@ -189,6 +203,7 @@ def find_app_by_string(module: ModuleType, app_name: str) -> Flask:
         app = attr
 
     if isinstance(app, Flask):
+        logger.debug("<<< Exiting find_app_by_string(module=<%s>,app_name=<%s>)", type(module).__name__, type(app_name).__name__, extra={"event.action": "find_app_by_string"})
         return app
 
     raise NoAppException(
@@ -201,7 +216,9 @@ def prepare_import(path: str) -> str:
     """Given a filename this will try to calculate the python path, add it
     to the search path and return the actual module name that is expected.
     """
+    logger.debug(">>> Entering prepare_import(path=<%s>)", type(path).__name__, extra={"event.action": "prepare_import"})
     path = os.path.realpath(path)
+    logger.debug("prepare_import(path=<%s>): path → <%s>", type(path).__name__, type(path).__name__, extra={"event.action": "prepare_import"})
 
     fname, ext = os.path.splitext(path)
     if ext == ".py":
@@ -223,7 +240,9 @@ def prepare_import(path: str) -> str:
     if sys.path[0] != path:
         sys.path.insert(0, path)
 
-    return ".".join(module_name[::-1])
+    result = ".".join(module_name[::-1])
+    logger.debug("<<< Exiting prepare_import(path=<%s>)", type(path).__name__, extra={"event.action": "prepare_import"})
+    return result
 
 
 @t.overload
@@ -241,9 +260,11 @@ def locate_app(
 def locate_app(
     module_name: str, app_name: str | None, raise_if_not_found: bool = True
 ) -> Flask | None:
+    logger.debug(">>> Entering locate_app(module_name=<%s>,app_name=<%s>,raise_if_not_found=%s)", type(module_name).__name__, type(app_name).__name__, raise_if_not_found, extra={"event.action": "locate_app", "logrite.raise_if_not_found": raise_if_not_found})
     try:
         __import__(module_name)
     except ImportError:
+        logger.error("Exception in locate_app(module_name=<%s>,app_name=<%s>,raise_if_not_found=%s): ImportError", type(module_name).__name__, type(app_name).__name__, raise_if_not_found, extra={"event.action": "locate_app", "event.category": "process", "logrite.raise_if_not_found": raise_if_not_found})
         # Reraise the ImportError if it occurred within the imported module.
         # Determine this by checking whether the trace has a depth > 1.
         if sys.exc_info()[2].tb_next:  # type: ignore[union-attr]
@@ -261,11 +282,15 @@ def locate_app(
     if app_name is None:
         return find_best_app(module)
     else:
-        return find_app_by_string(module, app_name)
+        result = find_app_by_string(module, app_name)
+        logger.debug("<<< Exiting locate_app(module_name=<%s>,app_name=<%s>,raise_if_not_found=%s)", type(module_name).__name__, type(app_name).__name__, raise_if_not_found, extra={"event.action": "locate_app", "logrite.raise_if_not_found": raise_if_not_found})
+        return result
 
 
 def get_version(ctx: click.Context, param: click.Parameter, value: t.Any) -> None:
+    logger.debug(">>> Entering get_version(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "get_version"})
     if not value or ctx.resilient_parsing:
+        logger.debug("<<< Exiting get_version(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "get_version"})
         return
 
     flask_version = importlib.metadata.version("flask")
@@ -309,15 +334,20 @@ class ScriptInfo:
         set_debug_flag: bool = True,
         load_dotenv_defaults: bool = True,
     ) -> None:
+        logger.debug(">>> Entering __init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s)", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
+        logger.debug("__init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s): load_dotenv_defaults → %s", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, load_dotenv_defaults, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
         #: Optionally the import path for the Flask application.
         self.app_import_path = app_import_path
+        logger.debug("__init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s): self.app_import_path → <%s>", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, type(app_import_path).__name__, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
         #: Optionally a function that is passed the script info to create
         #: the instance of the application.
         self.create_app = create_app
+        logger.debug("__init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s): self.create_app → <%s>", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, type(create_app).__name__, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
         #: A dictionary with arbitrary data that can be associated with
         #: this script info.
         self.data: dict[t.Any, t.Any] = {}
         self.set_debug_flag = set_debug_flag
+        logger.debug("__init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s): self.set_debug_flag → %s", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, set_debug_flag, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
 
         self.load_dotenv_defaults = get_load_dotenv(load_dotenv_defaults)
         """Whether default ``.flaskenv`` and ``.env`` files should be loaded.
@@ -329,12 +359,14 @@ class ScriptInfo:
         """
 
         self._loaded_app: Flask | None = None
+        logger.debug("<<< Exiting __init__(app_import_path=<%s>,create_app=<%s>,set_debug_flag=%s,load_dotenv_defaults=%s)", type(app_import_path).__name__, type(create_app).__name__, set_debug_flag, load_dotenv_defaults, extra={"event.action": "__init__", "logrite.set_debug_flag": set_debug_flag, "logrite.load_dotenv_defaults": load_dotenv_defaults})
 
     def load_app(self) -> Flask:
         """Loads the Flask app (if not yet loaded) and returns it.  Calling
         this multiple times will just result in the already loaded app to
         be returned.
         """
+        logger.debug(">>> Entering load_app()", extra={"event.action": "load_app"})
         if self._loaded_app is not None:
             return self._loaded_app
         app: Flask | None = None
@@ -369,6 +401,8 @@ class ScriptInfo:
             app.debug = get_debug_flag()
 
         self._loaded_app = app
+        logger.debug("load_app(): self._loaded_app → <%s>", type(app).__name__, extra={"event.action": "load_app"})
+        logger.debug("<<< Exiting load_app()", extra={"event.action": "load_app"})
         return app
 
 
@@ -390,14 +424,20 @@ def with_appcontext(f: F) -> F:
         decorated callback. The app context is always available to
         ``app.cli`` command and parameter callbacks.
     """
+    logger.debug(">>> Entering with_appcontext(f=<%s>)", type(f).__name__, extra={"event.action": "with_appcontext"})
 
+    logger.debug("<<< Exiting with_appcontext(f=<%s>)", type(f).__name__, extra={"event.action": "with_appcontext"})
     @click.pass_context
     def decorator(ctx: click.Context, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+        logger.debug(">>> Entering decorator(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "decorator"})
         if not current_app:
             app = ctx.ensure_object(ScriptInfo).load_app()
+            logger.debug("decorator(ctx=<%s>): app → <%s>", type(ctx).__name__, type(app).__name__, extra={"event.action": "decorator"})
             ctx.with_resource(app.app_context())
 
-        return ctx.invoke(f, *args, **kwargs)
+        result = ctx.invoke(f, *args, **kwargs)
+        logger.debug("<<< Exiting decorator(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "decorator"})
+        return result
 
     return update_wrapper(decorator, f)  # type: ignore[return-value]
 
@@ -413,36 +453,50 @@ class AppGroup(click.Group):
     def command(  # type: ignore[override]
         self, *args: t.Any, **kwargs: t.Any
     ) -> t.Callable[[t.Callable[..., t.Any]], click.Command]:
+        logger.debug(">>> Entering command()", extra={"event.action": "command"})
         """This works exactly like the method of the same name on a regular
         :class:`click.Group` but it wraps callbacks in :func:`with_appcontext`
         unless it's disabled by passing ``with_appcontext=False``.
         """
+        logger.debug("<<< Exiting command()", extra={"event.action": "command"})
         wrap_for_ctx = kwargs.pop("with_appcontext", True)
+        logger.debug("command(): wrap_for_ctx → <%s>", type(wrap_for_ctx).__name__, extra={"event.action": "command"})
 
         def decorator(f: t.Callable[..., t.Any]) -> click.Command:
+            logger.debug(">>> Entering decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
             if wrap_for_ctx:
                 f = with_appcontext(f)
-            return super(AppGroup, self).command(*args, **kwargs)(f)  # type: ignore[no-any-return]
+            logger.debug("decorator(f=<%s>): f → <%s>", type(f).__name__, type(f).__name__, extra={"event.action": "decorator"})
+            result = super(AppGroup, self).command(*args, **kwargs)(f)  # type: ignore[no-any-return]
+            logger.debug("<<< Exiting decorator(f=<%s>)", type(f).__name__, extra={"event.action": "decorator"})
+            return result
 
         return decorator
 
     def group(  # type: ignore[override]
         self, *args: t.Any, **kwargs: t.Any
     ) -> t.Callable[[t.Callable[..., t.Any]], click.Group]:
+        logger.debug(">>> Entering group()", extra={"event.action": "group"})
         """This works exactly like the method of the same name on a regular
         :class:`click.Group` but it defaults the group class to
         :class:`AppGroup`.
         """
         kwargs.setdefault("cls", AppGroup)
-        return super().group(*args, **kwargs)  # type: ignore[no-any-return]
+        logger.debug("group(): kwargs → <%s>", type(kwargs).__name__, extra={"event.action": "group"})
+        result = super().group(*args, **kwargs)  # type: ignore[no-any-return]
+        logger.debug("<<< Exiting group()", extra={"event.action": "group"})
+        return result
 
 
 def _set_app(ctx: click.Context, param: click.Option, value: str | None) -> str | None:
+    logger.debug(">>> Entering _set_app(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_set_app"})
     if value is None:
         return None
 
     info = ctx.ensure_object(ScriptInfo)
     info.app_import_path = value
+    logger.debug("_set_app(ctx=<%s>,param=<%s>,value=<%s>): info.app_import_path → <%s>", type(ctx).__name__, type(param).__name__, type(value).__name__, type(info.app_import_path).__name__, extra={"event.action": "_set_app"})
+    logger.debug("<<< Exiting _set_app(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_set_app"})
     return value
 
 
@@ -466,9 +520,11 @@ _app_option = click.Option(
 
 
 def _set_debug(ctx: click.Context, param: click.Option, value: bool) -> bool | None:
+    logger.debug(">>> Entering _set_debug(ctx=<%s>,param=<%s>,value=%s)", type(ctx).__name__, type(param).__name__, value, extra={"event.action": "_set_debug", "logrite.value": value})
     # If the flag isn't provided, it will default to False. Don't use
     # that, let debug be set by env in that case.
     source = ctx.get_parameter_source(param.name)
+    logger.debug("_set_debug(ctx=<%s>,param=<%s>,value=%s): source → <%s>", type(ctx).__name__, type(param).__name__, value, type(source).__name__, extra={"event.action": "_set_debug", "logrite.value": value})
 
     if source is not None and source in (
         ParameterSource.DEFAULT,
@@ -479,6 +535,7 @@ def _set_debug(ctx: click.Context, param: click.Option, value: bool) -> bool | N
     # Set with env var instead of ScriptInfo.load so that it can be
     # accessed early during a factory function.
     os.environ["FLASK_DEBUG"] = "1" if value else "0"
+    logger.debug("<<< Exiting _set_debug(ctx=<%s>,param=<%s>,value=%s)", type(ctx).__name__, type(param).__name__, value, extra={"event.action": "_set_debug", "logrite.value": value})
     return value
 
 
@@ -493,9 +550,11 @@ _debug_option = click.Option(
 def _env_file_callback(
     ctx: click.Context, param: click.Option, value: str | None
 ) -> str | None:
+    logger.debug(">>> Entering _env_file_callback(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_env_file_callback"})
     try:
         import dotenv  # noqa: F401
     except ImportError:
+        logger.error("Exception in _env_file_callback(ctx=<%s>,param=<%s>,value=<%s>): ImportError", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_env_file_callback", "event.category": "process"})
         # Only show an error if a value was passed, otherwise we still want to
         # call load_dotenv and show a message without exiting.
         if value is not None:
@@ -509,6 +568,7 @@ def _env_file_callback(
     if value is not None or ctx.obj.load_dotenv_defaults:
         load_dotenv(value, load_defaults=ctx.obj.load_dotenv_defaults)
 
+    logger.debug("<<< Exiting _env_file_callback(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_env_file_callback"})
     return value
 
 
@@ -569,6 +629,7 @@ class FlaskGroup(AppGroup):
         set_debug_flag: bool = True,
         **extra: t.Any,
     ) -> None:
+        logger.debug(">>> Entering __init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s)", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
         params: list[click.Parameter] = list(extra.pop("params", None) or ())
         # Processing is done with option callbacks instead of a group
         # callback. This allows users to make a custom group callback
@@ -587,8 +648,11 @@ class FlaskGroup(AppGroup):
         super().__init__(params=params, **extra)
 
         self.create_app = create_app
+        logger.debug("__init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s): self.create_app → <%s>", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, type(create_app).__name__, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
         self.load_dotenv = load_dotenv
+        logger.debug("__init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s): self.load_dotenv → %s", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, load_dotenv, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
         self.set_debug_flag = set_debug_flag
+        logger.debug("__init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s): self.set_debug_flag → %s", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, set_debug_flag, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
 
         if add_default_commands:
             self.add_command(run_command)
@@ -596,21 +660,28 @@ class FlaskGroup(AppGroup):
             self.add_command(routes_command)
 
         self._loaded_plugin_commands = False
+        logger.debug("__init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s): self._loaded_plugin_commands → %s", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, False, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
+        logger.debug("<<< Exiting __init__(add_default_commands=%s,create_app=<%s>,add_version_option=%s,load_dotenv=%s,set_debug_flag=%s)", add_default_commands, type(create_app).__name__, add_version_option, load_dotenv, set_debug_flag, extra={"event.action": "__init__", "logrite.add_default_commands": add_default_commands, "logrite.add_version_option": add_version_option, "logrite.load_dotenv": load_dotenv, "logrite.set_debug_flag": set_debug_flag})
 
     def _load_plugin_commands(self) -> None:
+        logger.debug(">>> Entering _load_plugin_commands()", extra={"event.action": "_load_plugin_commands"})
         if self._loaded_plugin_commands:
+            logger.debug("<<< Exiting _load_plugin_commands()", extra={"event.action": "_load_plugin_commands"})
             return
 
         for ep in importlib.metadata.entry_points(group="flask.commands"):
             self.add_command(ep.load(), ep.name)
 
         self._loaded_plugin_commands = True
+        logger.debug("_load_plugin_commands(): self._loaded_plugin_commands → %s", True, extra={"event.action": "_load_plugin_commands"})
 
     def get_command(self, ctx: click.Context, name: str) -> click.Command | None:
+        logger.debug(">>> Entering get_command(ctx=<%s>,name=<%s>)", type(ctx).__name__, type(name).__name__, extra={"event.action": "get_command"})
         self._load_plugin_commands()
         # Look up built-in and plugin commands, which should be
         # available even if the app fails to load.
         rv = super().get_command(ctx, name)
+        logger.debug("get_command(ctx=<%s>,name=<%s>): rv → <%s>", type(ctx).__name__, type(name).__name__, type(rv).__name__, extra={"event.action": "get_command"})
 
         if rv is not None:
             return rv
@@ -622,6 +693,7 @@ class FlaskGroup(AppGroup):
         try:
             app = info.load_app()
         except NoAppException as e:
+            logger.error("Exception in get_command(ctx=<%s>,name=<%s>): <%s>", type(ctx).__name__, type(name).__name__, type(e).__name__, extra={"event.action": "get_command", "event.category": "process"})
             click.secho(f"Error: {e.format_message()}\n", err=True, fg="red")
             return None
 
@@ -631,19 +703,25 @@ class FlaskGroup(AppGroup):
         if not current_app or current_app._get_current_object() is not app:
             ctx.with_resource(app.app_context())
 
-        return app.cli.get_command(ctx, name)
+        result = app.cli.get_command(ctx, name)
+        logger.debug("<<< Exiting get_command(ctx=<%s>,name=<%s>)", type(ctx).__name__, type(name).__name__, extra={"event.action": "get_command"})
+        return result
 
     def list_commands(self, ctx: click.Context) -> list[str]:
+        logger.debug(">>> Entering list_commands(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "list_commands"})
         self._load_plugin_commands()
         # Start with the built-in and plugin commands.
         rv = set(super().list_commands(ctx))
+        logger.debug("list_commands(ctx=<%s>): rv → <%s>", type(ctx).__name__, type(rv).__name__, extra={"event.action": "list_commands"})
         info = ctx.ensure_object(ScriptInfo)
+        logger.debug("list_commands(ctx=<%s>): info → <%s>", type(ctx).__name__, type(info).__name__, extra={"event.action": "list_commands"})
 
         # Add commands provided by the app, showing an error and
         # continuing if the app couldn't be loaded.
         try:
             rv.update(info.load_app().cli.list_commands(ctx))
         except NoAppException as e:
+            logger.error("Exception in list_commands(ctx=<%s>): <%s>", type(ctx).__name__, type(e).__name__, extra={"event.action": "list_commands", "event.category": "process"})
             # When an app couldn't be loaded, show the error message
             # without the traceback.
             click.secho(f"Error: {e.format_message()}\n", err=True, fg="red")
@@ -652,7 +730,9 @@ class FlaskGroup(AppGroup):
             # full traceback.
             click.secho(f"{traceback.format_exc()}\n", err=True, fg="red")
 
-        return sorted(rv)
+        result = sorted(rv)
+        logger.debug("<<< Exiting list_commands(ctx=<%s>)", type(ctx).__name__, extra={"event.action": "list_commands"})
+        return result
 
     def make_context(
         self,
@@ -661,6 +741,7 @@ class FlaskGroup(AppGroup):
         parent: click.Context | None = None,
         **extra: t.Any,
     ) -> click.Context:
+        logger.debug(">>> Entering make_context(info_name=<%s>,args=<%s>,parent=<%s>)", type(info_name).__name__, type(args).__name__, type(parent).__name__, extra={"event.action": "make_context"})
         # Set a flag to tell app.run to become a no-op. If app.run was
         # not in a __name__ == __main__ guard, it would start the server
         # when importing, blocking whatever command is being called.
@@ -673,9 +754,12 @@ class FlaskGroup(AppGroup):
                 load_dotenv_defaults=self.load_dotenv,
             )
 
-        return super().make_context(info_name, args, parent=parent, **extra)
+        result = super().make_context(info_name, args, parent=parent, **extra)
+        logger.debug("<<< Exiting make_context(info_name=<%s>,args=<%s>,parent=<%s>)", type(info_name).__name__, type(args).__name__, type(parent).__name__, extra={"event.action": "make_context"})
+        return result
 
     def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        logger.debug(">>> Entering parse_args(ctx=<%s>,args=<%s>)", type(ctx).__name__, type(args).__name__, extra={"event.action": "parse_args"})
         if (not args and self.no_args_is_help) or (
             len(args) == 1 and args[0] in self.get_help_option_names(ctx)
         ):
@@ -685,19 +769,25 @@ class FlaskGroup(AppGroup):
             _env_file_option.handle_parse_result(ctx, {}, [])
             _app_option.handle_parse_result(ctx, {}, [])
 
-        return super().parse_args(ctx, args)
+        result = super().parse_args(ctx, args)
+        logger.debug("<<< Exiting parse_args(ctx=<%s>,args=<%s>)", type(ctx).__name__, type(args).__name__, extra={"event.action": "parse_args"})
+        return result
 
 
 def _path_is_ancestor(path: str, other: str) -> bool:
     """Take ``other`` and remove the length of ``path`` from it. Then join it
     to ``path``. If it is the original value, ``path`` is an ancestor of
     ``other``."""
-    return os.path.join(path, other[len(path) :].lstrip(os.sep)) == other
+    logger.debug(">>> Entering _path_is_ancestor(path=<%s>,other=<%s>)", type(path).__name__, type(other).__name__, extra={"event.action": "_path_is_ancestor"})
+    result = os.path.join(path, other[len(path) :].lstrip(os.sep)) == other
+    logger.debug("<<< Exiting _path_is_ancestor(path=<%s>,other=<%s>)", type(path).__name__, type(other).__name__, extra={"event.action": "_path_is_ancestor"})
+    return result
 
 
 def load_dotenv(
     path: str | os.PathLike[str] | None = None, load_defaults: bool = True
 ) -> bool:
+    logger.debug(">>> Entering load_dotenv(path=<%s>,load_defaults=%s)", type(path).__name__, load_defaults, extra={"event.action": "load_dotenv", "logrite.load_defaults": load_defaults})
     """Load "dotenv" files to set environment variables. A given path takes
     precedence over ``.env``, which takes precedence over ``.flaskenv``. After
     loading and combining these files, values are only set if the key is not
@@ -732,6 +822,7 @@ def load_dotenv(
     try:
         import dotenv
     except ImportError:
+        logger.error("Exception in load_dotenv(path=<%s>,load_defaults=%s): ImportError", type(path).__name__, load_defaults, extra={"event.action": "load_dotenv", "event.category": "process", "logrite.load_defaults": load_defaults})
         if path or os.path.isfile(".env") or os.path.isfile(".flaskenv"):
             click.secho(
                 " * Tip: There are .env files present. Install python-dotenv"
@@ -760,14 +851,18 @@ def load_dotenv(
 
         os.environ[key] = value
 
-    return bool(data)  # True if at least one env var was loaded.
+    result = bool(data)  # True if at least one env var was loaded.
+    logger.debug("<<< Exiting load_dotenv(path=<%s>,load_defaults=%s)", type(path).__name__, load_defaults, extra={"event.action": "load_dotenv", "logrite.load_defaults": load_defaults})
+    return result
 
 
 def show_server_banner(debug: bool, app_import_path: str | None) -> None:
     """Show extra startup messages the first time the server is run,
     ignoring the reloader.
     """
+    logger.debug(">>> Entering show_server_banner(debug=%s,app_import_path=<%s>)", debug, type(app_import_path).__name__, extra={"event.action": "show_server_banner", "logrite.debug": debug})
     if is_running_from_reloader():
+        logger.debug("<<< Exiting show_server_banner(debug=%s,app_import_path=<%s>)", debug, type(app_import_path).__name__, extra={"event.action": "show_server_banner", "logrite.debug": debug})
         return
 
     if app_import_path is not None:
@@ -786,14 +881,19 @@ class CertParamType(click.ParamType):  # type: ignore[type-arg]
     name = "path"
 
     def __init__(self) -> None:
+        logger.debug(">>> Entering __init__()", extra={"event.action": "__init__"})
         self.path_type = click.Path(exists=True, dir_okay=False, resolve_path=True)
+        logger.debug("__init__(): self.path_type → %s", self.path_type, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__()", extra={"event.action": "__init__"})
 
     def convert(
         self, value: t.Any, param: click.Parameter | None, ctx: click.Context | None
     ) -> t.Any:
+        logger.debug(">>> Entering convert(value=<%s>,param=<%s>,ctx=<%s>)", type(value).__name__, type(param).__name__, type(ctx).__name__, extra={"event.action": "convert"})
         try:
             import ssl
         except ImportError:
+            logger.error("Exception in convert(value=<%s>,param=<%s>,ctx=<%s>): ImportError", type(value).__name__, type(param).__name__, type(ctx).__name__, extra={"event.action": "convert", "event.category": "process"})
             raise click.BadParameter(
                 'Using "--cert" requires Python to be compiled with SSL support.',
                 ctx,
@@ -801,8 +901,11 @@ class CertParamType(click.ParamType):  # type: ignore[type-arg]
             ) from None
 
         try:
-            return self.path_type(value, param, ctx)
+            result = self.path_type(value, param, ctx)
+            logger.debug("<<< Exiting convert(value=<%s>,param=<%s>,ctx=<%s>)", type(value).__name__, type(param).__name__, type(ctx).__name__, extra={"event.action": "convert"})
+            return result
         except click.BadParameter:
+            logger.error("Exception in convert(value=<%s>,param=<%s>,ctx=<%s>): click.BadParameter", type(value).__name__, type(param).__name__, type(ctx).__name__, extra={"event.action": "convert", "event.category": "process"})
             value = click.STRING(value, param, ctx).lower()  # type: ignore[union-attr]
 
             if value == "adhoc":
@@ -829,13 +932,18 @@ def _validate_key(ctx: click.Context, param: click.Parameter, value: t.Any) -> t
     """The ``--key`` option must be specified when ``--cert`` is a file.
     Modifies the ``cert`` param to be a ``(cert, key)`` pair if needed.
     """
+    logger.debug(">>> Entering _validate_key(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_validate_key"})
     cert = ctx.params.get("cert")
+    logger.debug("_validate_key(ctx=<%s>,param=<%s>,value=<%s>): cert → <%s>", type(ctx).__name__, type(param).__name__, type(value).__name__, type(cert).__name__, extra={"event.action": "_validate_key"})
     is_adhoc = cert == "adhoc"
+    logger.debug("_validate_key(ctx=<%s>,param=<%s>,value=<%s>): is_adhoc → <%s>", type(ctx).__name__, type(param).__name__, type(value).__name__, type(is_adhoc).__name__, extra={"event.action": "_validate_key"})
 
     try:
         import ssl
     except ImportError:
+        logger.error("Exception in _validate_key(ctx=<%s>,param=<%s>,value=<%s>): ImportError", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_validate_key", "event.category": "process"})
         is_context = False
+        logger.debug("_validate_key(ctx=<%s>,param=<%s>,value=<%s>): is_context → <%s>", type(ctx).__name__, type(param).__name__, type(value).__name__, type(is_context).__name__, extra={"event.action": "_validate_key"})
     else:
         is_context = isinstance(cert, ssl.SSLContext)
 
@@ -861,6 +969,7 @@ def _validate_key(ctx: click.Context, param: click.Parameter, value: t.Any) -> t
         if cert and not (is_adhoc or is_context):
             raise click.BadParameter('Required when using "--cert".', ctx, param)
 
+    logger.debug("<<< Exiting _validate_key(ctx=<%s>,param=<%s>,value=<%s>)", type(ctx).__name__, type(param).__name__, type(value).__name__, extra={"event.action": "_validate_key"})
     return value
 
 
@@ -874,8 +983,10 @@ class SeparatedPathType(click.Path):
         self, value: t.Any, param: click.Parameter | None, ctx: click.Context | None
     ) -> t.Any:
         items = self.split_envvar_value(value)
+        logger.debug("convert(value=<%s>,param=<%s>,ctx=<%s>): items → <%s>", type(value).__name__, type(param).__name__, type(ctx).__name__, type(items).__name__, extra={"event.action": "convert"})
         # can't call no-arg super() inside list comprehension until Python 3.12
         super_convert = super().convert
+        logger.debug("convert(value=<%s>,param=<%s>,ctx=<%s>): super_convert → <%s>", type(value).__name__, type(param).__name__, type(ctx).__name__, type(super_convert).__name__, extra={"event.action": "convert"})
         return [super_convert(item, param, ctx) for item in items]
 
 
@@ -943,6 +1054,7 @@ def run_command(
     extra_files: list[str] | None,
     exclude_patterns: list[str] | None,
 ) -> None:
+    logger.debug(">>> Entering run_command(info=<%s>,host=<%s>,port=%s,reload=%s,debugger=%s,with_threads=%s,cert=<%s>,extra_files=<%s>,exclude_patterns=<%s>)", type(info).__name__, type(host).__name__, port, reload, debugger, with_threads, type(cert).__name__, type(extra_files).__name__, type(exclude_patterns).__name__, extra={"event.action": "run_command", "logrite.port": port, "logrite.reload": reload, "logrite.debugger": debugger, "logrite.with_threads": with_threads})
     """Run a local development server.
 
     This server is for development purposes only. It does not provide
@@ -952,6 +1064,7 @@ def run_command(
     option.
     """
     try:
+        logger.debug("<<< Exiting run_command(info=<%s>,host=<%s>,port=%s,reload=%s,debugger=%s,with_threads=%s,cert=<%s>,extra_files=<%s>,exclude_patterns=<%s>)", type(info).__name__, type(host).__name__, port, reload, debugger, with_threads, type(cert).__name__, type(extra_files).__name__, type(exclude_patterns).__name__, extra={"event.action": "run_command", "logrite.port": port, "logrite.reload": reload, "logrite.debugger": debugger, "logrite.with_threads": with_threads})
         app: WSGIApplication = info.load_app()  # pyright: ignore
     except Exception as e:
         if is_running_from_reloader():
@@ -963,6 +1076,8 @@ def run_command(
             def app(
                 environ: WSGIEnvironment, start_response: StartResponse
             ) -> cabc.Iterable[bytes]:
+                logger.debug(">>> Entering app(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "app"})
+                logger.debug("<<< Exiting app(environ=<%s>,start_response=<%s>)", type(environ).__name__, type(start_response).__name__, extra={"event.action": "app"})
                 raise err from None
 
         else:
@@ -1006,6 +1121,7 @@ def shell_command() -> None:
     This is useful for executing small snippets of management code
     without having to manually configure the application.
     """
+    logger.debug(">>> Entering shell_command()", extra={"event.action": "shell_command"})
     import code
 
     banner = (
@@ -1018,6 +1134,7 @@ def shell_command() -> None:
     # Support the regular Python interpreter startup script if someone
     # is using it.
     startup = os.environ.get("PYTHONSTARTUP")
+    logger.debug("shell_command(): startup → <%s>", type(startup).__name__, extra={"event.action": "shell_command"})
     if startup and os.path.isfile(startup):
         with open(startup) as f:
             eval(compile(f.read(), startup, "exec"), ctx)
@@ -1028,21 +1145,25 @@ def shell_command() -> None:
     # entering interactive mode. The default one sets up readline with
     # tab and history completion.
     interactive_hook = getattr(sys, "__interactivehook__", None)
+    logger.debug("shell_command(): interactive_hook → <%s>", type(interactive_hook).__name__, extra={"event.action": "shell_command"})
 
     if interactive_hook is not None:
         try:
             import readline
             from rlcompleter import Completer
         except ImportError:
+            logger.error("Exception in shell_command(): ImportError", extra={"event.action": "shell_command", "event.category": "process"})
             pass
         else:
             # rlcompleter uses __main__.__dict__ by default, which is
             # flask.__main__. Use the shell context instead.
             readline.set_completer(Completer(ctx).complete)
+            logger.debug("shell_command(): readline → <%s>", type(readline).__name__, extra={"event.action": "shell_command"})
 
         interactive_hook()
 
     code.interact(banner=banner, local=ctx)
+    logger.debug("<<< Exiting shell_command()", extra={"event.action": "shell_command"})
 
 
 @click.command("routes", short_help="Show the routes for the app.")
@@ -1060,10 +1181,13 @@ def shell_command() -> None:
 @with_appcontext
 def routes_command(sort: str, all_methods: bool) -> None:
     """Show all registered routes with endpoints and methods."""
+    logger.debug(">>> Entering routes_command(sort=<%s>,all_methods=%s)", type(sort).__name__, all_methods, extra={"event.action": "routes_command", "logrite.all_methods": all_methods})
     rules = list(current_app.url_map.iter_rules())
+    logger.debug("routes_command(sort=<%s>,all_methods=%s): rules → <%s>", type(sort).__name__, all_methods, type(rules).__name__, extra={"event.action": "routes_command", "logrite.all_methods": all_methods})
 
     if not rules:
         click.echo("No routes were registered.")
+        logger.debug("<<< Exiting routes_command(sort=<%s>,all_methods=%s)", type(sort).__name__, all_methods, extra={"event.action": "routes_command", "logrite.all_methods": all_methods})
         return
 
     ignored_methods = set() if all_methods else {"HEAD", "OPTIONS"}
@@ -1096,6 +1220,7 @@ def routes_command(sort: str, all_methods: bool) -> None:
     try:
         rows.sort(key=itemgetter(sorts.index(sort)))
     except ValueError:
+        logger.error("Exception in routes_command(sort=<%s>,all_methods=%s): ValueError", type(sort).__name__, all_methods, extra={"event.action": "routes_command", "event.category": "process", "logrite.all_methods": all_methods})
         pass
 
     rows.insert(0, headers)
@@ -1120,7 +1245,9 @@ in the current directory.
 
 
 def main() -> None:
+    logger.debug(">>> Entering main()", extra={"event.action": "main"})
     cli.main()
+    logger.debug("<<< Exiting main()", extra={"event.action": "main"})
 
 
 if __name__ == "__main__":
