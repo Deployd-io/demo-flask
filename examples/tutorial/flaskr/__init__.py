@@ -1,11 +1,15 @@
 import os
 
 from flask import Flask
+import logging
+logger = logging.getLogger(__name__)
 
 
 def create_app(test_config=None):
     """Create and configure an instance of the Flask application."""
+    logger.debug(">>> Entering create_app(test_config=<redacted>)", extra={"event.action": "create_app"})
     app = Flask(__name__, instance_relative_config=True)
+    logger.debug("create_app(test_config=<redacted>): app → <%s>", type(app).__name__, extra={"event.action": "create_app"})
     app.config.from_mapping(
         # a default secret that should be overridden by instance config
         SECRET_KEY="dev",
@@ -23,8 +27,11 @@ def create_app(test_config=None):
     # ensure the instance folder exists
     os.makedirs(app.instance_path, exist_ok=True)
 
+    logger.debug("<<< Exiting create_app(test_config=<redacted>)", extra={"event.action": "create_app"})
     @app.route("/hello")
     def hello():
+        logger.debug(">>> Entering hello()", extra={"event.action": "hello"})
+        logger.debug("<<< Exiting hello()", extra={"event.action": "hello"})
         return "Hello, World!"
 
     # register the database commands

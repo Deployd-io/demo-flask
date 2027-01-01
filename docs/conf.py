@@ -1,6 +1,8 @@
 import packaging.version
 from pallets_sphinx_themes import get_version
 from pallets_sphinx_themes import ProjectLink
+import logging
+logger = logging.getLogger(__name__)
 
 # Project --------------------------------------------------------------
 
@@ -70,9 +72,11 @@ gettext_compact = False
 
 
 def github_link(name, rawtext, text, lineno, inliner, options=None, content=None):
+    logger.debug(">>> Entering github_link(name=<%s>,rawtext=<%s>,text=<%s>,lineno=<%s>,inliner=<%s>,options=<%s>,content=<%s>)", type(name).__name__, type(rawtext).__name__, type(text).__name__, type(lineno).__name__, type(inliner).__name__, type(options).__name__, type(content).__name__, extra={"event.action": "github_link"})
     app = inliner.document.settings.env.app
     release = app.config.release
     base_url = "https://github.com/pallets/flask/tree/"
+    logger.debug("github_link(name=<%s>,rawtext=<%s>,text=<%s>,lineno=<%s>,inliner=<%s>,options=<%s>,content=<%s>): base_url → <%s>", type(name).__name__, type(rawtext).__name__, type(text).__name__, type(lineno).__name__, type(inliner).__name__, type(options).__name__, type(content).__name__, type(base_url).__name__, extra={"event.action": "github_link"})
 
     if text.endswith(">"):
         words, text = text[:-1].rsplit("<", 1)
@@ -82,6 +86,7 @@ def github_link(name, rawtext, text, lineno, inliner, options=None, content=None
 
     if packaging.version.parse(release).is_devrelease:
         url = f"{base_url}main/{text}"
+        logger.debug("github_link(name=<%s>,rawtext=<%s>,text=<%s>,lineno=<%s>,inliner=<%s>,options=<%s>,content=<%s>): url → <%s>", type(name).__name__, type(rawtext).__name__, type(text).__name__, type(lineno).__name__, type(inliner).__name__, type(options).__name__, type(content).__name__, type(url).__name__, extra={"event.action": "github_link"})
     else:
         url = f"{base_url}{release}/{text}"
 
@@ -94,8 +99,12 @@ def github_link(name, rawtext, text, lineno, inliner, options=None, content=None
     options = options or {}
     set_classes(options)
     node = reference(rawtext, words, refuri=url, **options)
+    logger.debug("github_link(name=<%s>,rawtext=<%s>,text=<%s>,lineno=<%s>,inliner=<%s>,options=<%s>,content=<%s>): node → <%s>", type(name).__name__, type(rawtext).__name__, type(text).__name__, type(lineno).__name__, type(inliner).__name__, type(options).__name__, type(content).__name__, type(node).__name__, extra={"event.action": "github_link"})
+    logger.debug("<<< Exiting github_link(name=<%s>,rawtext=<%s>,text=<%s>,lineno=<%s>,inliner=<%s>,options=<%s>,content=<%s>)", type(name).__name__, type(rawtext).__name__, type(text).__name__, type(lineno).__name__, type(inliner).__name__, type(options).__name__, type(content).__name__, extra={"event.action": "github_link"})
     return [node], []
 
 
 def setup(app):
+    logger.debug(">>> Entering setup(app=<%s>)", type(app).__name__, extra={"event.action": "setup"})
+    logger.debug("<<< Exiting setup(app=<%s>)", type(app).__name__, extra={"event.action": "setup"})
     app.add_role("gh", github_link)

@@ -7,6 +7,8 @@ import types
 import typing as t
 
 from werkzeug.utils import import_string
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
@@ -23,8 +25,12 @@ class ConfigAttribute(t.Generic[T]):
     def __init__(
         self, name: str, get_converter: t.Callable[[t.Any], T] | None = None
     ) -> None:
+        logger.debug(">>> Entering __init__(name=<%s>,get_converter=<%s>)", type(name).__name__, type(get_converter).__name__, extra={"event.action": "__init__"})
         self.__name__ = name
+        logger.debug("__init__(name=<%s>,get_converter=<%s>): self.__name__ → <%s>", type(name).__name__, type(get_converter).__name__, type(name).__name__, extra={"event.action": "__init__"})
         self.get_converter = get_converter
+        logger.debug("__init__(name=<%s>,get_converter=<%s>): self.get_converter → <%s>", type(name).__name__, type(get_converter).__name__, type(get_converter).__name__, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__(name=<%s>,get_converter=<%s>)", type(name).__name__, type(get_converter).__name__, extra={"event.action": "__init__"})
 
     @t.overload
     def __get__(self, obj: None, owner: None) -> te.Self: ...
@@ -33,6 +39,7 @@ class ConfigAttribute(t.Generic[T]):
     def __get__(self, obj: App, owner: type[App]) -> T: ...
 
     def __get__(self, obj: App | None, owner: type[App] | None = None) -> T | te.Self:
+        logger.debug(">>> Entering __get__(obj=<%s>,owner=<%s>)", type(obj).__name__, type(owner).__name__, extra={"event.action": "__get__"})
         if obj is None:
             return self
 
@@ -41,10 +48,13 @@ class ConfigAttribute(t.Generic[T]):
         if self.get_converter is not None:
             rv = self.get_converter(rv)
 
+        logger.debug("<<< Exiting __get__(obj=<%s>,owner=<%s>)", type(obj).__name__, type(owner).__name__, extra={"event.action": "__get__"})
         return rv  # type: ignore[no-any-return]
 
     def __set__(self, obj: App, value: t.Any) -> None:
+        logger.debug(">>> Entering __set__(obj=<%s>,value=<%s>)", type(obj).__name__, type(value).__name__, extra={"event.action": "__set__"})
         obj.config[self.__name__] = value
+        logger.debug("<<< Exiting __set__(obj=<%s>,value=<%s>)", type(obj).__name__, type(value).__name__, extra={"event.action": "__set__"})
 
 
 class Config(dict):  # type: ignore[type-arg]
@@ -97,7 +107,10 @@ class Config(dict):  # type: ignore[type-arg]
         defaults: dict[str, t.Any] | None = None,
     ) -> None:
         super().__init__(defaults or {})
+        logger.debug(">>> Entering __init__(root_path=<%s>,defaults=<%s>)", type(root_path).__name__, type(defaults).__name__, extra={"event.action": "__init__"})
         self.root_path = root_path
+        logger.debug("__init__(root_path=<%s>,defaults=<%s>): self.root_path → <%s>", type(root_path).__name__, type(defaults).__name__, type(root_path).__name__, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__(root_path=<%s>,defaults=<%s>)", type(root_path).__name__, type(defaults).__name__, extra={"event.action": "__init__"})
 
     def from_envvar(self, variable_name: str, silent: bool = False) -> bool:
         """Loads a configuration from an environment variable pointing to
@@ -111,7 +124,9 @@ class Config(dict):  # type: ignore[type-arg]
                        files.
         :return: ``True`` if the file was loaded successfully.
         """
+        logger.debug(">>> Entering from_envvar(variable_name=<%s>,silent=%s)", type(variable_name).__name__, silent, extra={"event.action": "from_envvar", "logrite.silent": silent})
         rv = os.environ.get(variable_name)
+        logger.debug("from_envvar(variable_name=<%s>,silent=%s): rv → <%s>", type(variable_name).__name__, silent, type(rv).__name__, extra={"event.action": "from_envvar", "logrite.silent": silent})
         if not rv:
             if silent:
                 return False
@@ -121,11 +136,14 @@ class Config(dict):  # type: ignore[type-arg]
                 " this variable and make it point to a configuration"
                 " file"
             )
-        return self.from_pyfile(rv, silent=silent)
+        result = self.from_pyfile(rv, silent=silent)
+        logger.debug("<<< Exiting from_envvar(variable_name=<%s>,silent=%s)", type(variable_name).__name__, silent, extra={"event.action": "from_envvar", "logrite.silent": silent})
+        return result
 
     def from_prefixed_env(
         self, prefix: str = "FLASK", *, loads: t.Callable[[str], t.Any] = json.loads
     ) -> bool:
+        logger.debug(">>> Entering from_prefixed_env(prefix=<%s>,loads=<%s>)", type(prefix).__name__, type(loads).__name__, extra={"event.action": "from_prefixed_env"})
         """Load any environment variables that start with ``FLASK_``,
         dropping the prefix from the env key for the config key. Values
         are passed through a loading function to attempt to convert them
@@ -150,17 +168,21 @@ class Config(dict):  # type: ignore[type-arg]
         .. versionadded:: 2.1
         """
         prefix = f"{prefix}_"
+        logger.debug("from_prefixed_env(prefix=<%s>,loads=<%s>): prefix → <%s>", type(prefix).__name__, type(loads).__name__, type(prefix).__name__, extra={"event.action": "from_prefixed_env"})
 
         for key in sorted(os.environ):
             if not key.startswith(prefix):
                 continue
 
             value = os.environ[key]
+            logger.debug("from_prefixed_env(prefix=<%s>,loads=<%s>): value → <%s>", type(prefix).__name__, type(loads).__name__, type(value).__name__, extra={"event.action": "from_prefixed_env"})
             key = key.removeprefix(prefix)
+            logger.warning("from_prefixed_env(prefix=<%s>,loads=<%s>): key → <%s>", type(prefix).__name__, type(loads).__name__, type(key).__name__, extra={"event.action": "from_prefixed_env"})
 
             try:
                 value = loads(value)
             except Exception:
+                logger.error("Exception in from_prefixed_env(prefix=<%s>,loads=<%s>): Exception", type(prefix).__name__, type(loads).__name__, extra={"event.action": "from_prefixed_env", "event.category": "process"})
                 # Keep the value as a string if loading failed.
                 pass
 
@@ -182,11 +204,13 @@ class Config(dict):  # type: ignore[type-arg]
 
             current[tail] = value
 
+        logger.debug("<<< Exiting from_prefixed_env(prefix=<%s>,loads=<%s>)", type(prefix).__name__, type(loads).__name__, extra={"event.action": "from_prefixed_env"})
         return True
 
     def from_pyfile(
         self, filename: str | os.PathLike[str], silent: bool = False
     ) -> bool:
+        logger.debug(">>> Entering from_pyfile(filename=<%s>,silent=%s)", type(filename).__name__, silent, extra={"event.action": "from_pyfile", "logrite.silent": silent})
         """Updates the values in the config from a Python file.  This function
         behaves as if the file was imported as module with the
         :meth:`from_object` function.
@@ -202,17 +226,22 @@ class Config(dict):  # type: ignore[type-arg]
            `silent` parameter.
         """
         filename = os.path.join(self.root_path, filename)
+        logger.debug("from_pyfile(filename=<%s>,silent=%s): filename → <%s>", type(filename).__name__, silent, type(filename).__name__, extra={"event.action": "from_pyfile", "logrite.silent": silent})
         d = types.ModuleType("config")
+        logger.debug("from_pyfile(filename=<%s>,silent=%s): d → <%s>", type(filename).__name__, silent, type(d).__name__, extra={"event.action": "from_pyfile", "logrite.silent": silent})
         d.__file__ = filename
+        logger.debug("from_pyfile(filename=<%s>,silent=%s): d.__file__ → <%s>", type(filename).__name__, silent, type(d.__file__).__name__, extra={"event.action": "from_pyfile", "logrite.silent": silent})
         try:
             with open(filename, mode="rb") as config_file:
                 exec(compile(config_file.read(), filename, "exec"), d.__dict__)
         except OSError as e:
+            logger.error("Exception in from_pyfile(filename=<%s>,silent=%s): <%s>", type(filename).__name__, silent, type(e).__name__, extra={"event.action": "from_pyfile", "event.category": "process", "logrite.silent": silent})
             if silent and e.errno in (errno.ENOENT, errno.EISDIR, errno.ENOTDIR):
                 return False
             e.strerror = f"Unable to load configuration file ({e.strerror})"
             raise
         self.from_object(d)
+        logger.debug("<<< Exiting from_pyfile(filename=<%s>,silent=%s)", type(filename).__name__, silent, extra={"event.action": "from_pyfile", "logrite.silent": silent})
         return True
 
     def from_object(self, obj: object | str) -> None:
@@ -247,11 +276,14 @@ class Config(dict):  # type: ignore[type-arg]
 
         :param obj: an import name or object
         """
+        logger.debug(">>> Entering from_object(obj=<%s>)", type(obj).__name__, extra={"event.action": "from_object"})
         if isinstance(obj, str):
             obj = import_string(obj)
+            logger.debug("from_object(obj=<%s>): obj → <%s>", type(obj).__name__, type(obj).__name__, extra={"event.action": "from_object"})
         for key in dir(obj):
             if key.isupper():
                 self[key] = getattr(obj, key)
+                logger.debug("<<< Exiting from_object(obj=<%s>)", type(obj).__name__, extra={"event.action": "from_object"})
 
     def from_file(
         self,
@@ -260,6 +292,7 @@ class Config(dict):  # type: ignore[type-arg]
         silent: bool = False,
         text: bool = True,
     ) -> bool:
+        logger.debug(">>> Entering from_file(filename=<%s>,load=<%s>,silent=%s,text=%s)", type(filename).__name__, type(load).__name__, silent, text, extra={"event.action": "from_file", "logrite.silent": silent, "logrite.text": text})
         """Update the values in the config from a file that is loaded
         using the ``load`` parameter. The loaded data is passed to the
         :meth:`from_mapping` method.
@@ -288,22 +321,27 @@ class Config(dict):  # type: ignore[type-arg]
         .. versionadded:: 2.0
         """
         filename = os.path.join(self.root_path, filename)
+        logger.debug("from_file(filename=<%s>,load=<%s>,silent=%s,text=%s): filename → <%s>", type(filename).__name__, type(load).__name__, silent, text, type(filename).__name__, extra={"event.action": "from_file", "logrite.silent": silent, "logrite.text": text})
 
         try:
             with open(filename, "r" if text else "rb") as f:
                 obj = load(f)
         except OSError as e:
+            logger.error("Exception in from_file(filename=<%s>,load=<%s>,silent=%s,text=%s): <%s>", type(filename).__name__, type(load).__name__, silent, text, type(e).__name__, extra={"event.action": "from_file", "event.category": "process", "logrite.silent": silent, "logrite.text": text})
             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
                 return False
 
             e.strerror = f"Unable to load configuration file ({e.strerror})"
             raise
 
-        return self.from_mapping(obj)
+        result = self.from_mapping(obj)
+        logger.debug("<<< Exiting from_file(filename=<%s>,load=<%s>,silent=%s,text=%s)", type(filename).__name__, type(load).__name__, silent, text, extra={"event.action": "from_file", "logrite.silent": silent, "logrite.text": text})
+        return result
 
     def from_mapping(
         self, mapping: t.Mapping[str, t.Any] | None = None, **kwargs: t.Any
     ) -> bool:
+        logger.debug(">>> Entering from_mapping(mapping=<%s>)", type(mapping).__name__, extra={"event.action": "from_mapping"})
         """Updates the config like :meth:`update` ignoring items with
         non-upper keys.
 
@@ -318,11 +356,13 @@ class Config(dict):  # type: ignore[type-arg]
         for key, value in mappings.items():
             if key.isupper():
                 self[key] = value
+        logger.debug("<<< Exiting from_mapping(mapping=<%s>)", type(mapping).__name__, extra={"event.action": "from_mapping"})
         return True
 
     def get_namespace(
         self, namespace: str, lowercase: bool = True, trim_namespace: bool = True
     ) -> dict[str, t.Any]:
+        logger.debug(">>> Entering get_namespace(namespace=<%s>,lowercase=%s,trim_namespace=%s)", type(namespace).__name__, lowercase, trim_namespace, extra={"event.action": "get_namespace", "logrite.lowercase": lowercase, "logrite.trim_namespace": trim_namespace})
         """Returns a dictionary containing a subset of configuration options
         that match the specified namespace/prefix. Example usage::
 
@@ -356,11 +396,13 @@ class Config(dict):  # type: ignore[type-arg]
                 continue
             if trim_namespace:
                 key = k[len(namespace) :]
+                logger.warning("get_namespace(namespace=<%s>,lowercase=%s,trim_namespace=%s): key → <%s>", type(namespace).__name__, lowercase, trim_namespace, type(key).__name__, extra={"event.action": "get_namespace", "logrite.lowercase": lowercase, "logrite.trim_namespace": trim_namespace})
             else:
                 key = k
             if lowercase:
                 key = key.lower()
             rv[key] = v
+        logger.debug("<<< Exiting get_namespace(namespace=<%s>,lowercase=%s,trim_namespace=%s)", type(namespace).__name__, lowercase, trim_namespace, extra={"event.action": "get_namespace", "logrite.lowercase": lowercase, "logrite.trim_namespace": trim_namespace})
         return rv
 
     def __repr__(self) -> str:
