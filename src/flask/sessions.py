@@ -12,6 +12,8 @@ from itsdangerous import URLSafeTimedSerializer
 from werkzeug.datastructures import CallbackDict
 
 from .json.tag import TaggedJSONSerializer
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     import typing_extensions as te
@@ -27,11 +29,16 @@ class SessionMixin(MutableMapping[str, t.Any]):
     @property
     def permanent(self) -> bool:
         """This reflects the ``'_permanent'`` key in the dict."""
-        return self.get("_permanent", False)  # type: ignore[no-any-return]
+        logger.debug(">>> Entering permanent()", extra={"event.action": "permanent"})
+        result = self.get("_permanent", False)  # type: ignore[no-any-return]
+        logger.debug("<<< Exiting permanent()", extra={"event.action": "permanent"})
+        return result
 
     @permanent.setter
     def permanent(self, value: bool) -> None:
+        logger.debug(">>> Entering permanent(value=%s)", value, extra={"event.action": "permanent", "logrite.value": value})
         self["_permanent"] = bool(value)
+        logger.debug("<<< Exiting permanent(value=%s)", value, extra={"event.action": "permanent", "logrite.value": value})
 
     #: Some implementations can detect whether a session is newly
     #: created, but that is not guaranteed. Use with caution. The mixin
@@ -74,10 +81,15 @@ class SecureCookieSession(CallbackDict[str, t.Any], SessionMixin):
         self,
         initial: c.Mapping[str, t.Any] | None = None,
     ) -> None:
+        logger.debug(">>> Entering __init__(initial=<%s>)", type(initial).__name__, extra={"event.action": "__init__"})
         def on_update(self: te.Self) -> None:
+            logger.debug(">>> Entering on_update()", extra={"event.action": "on_update"})
             self.modified = True
+            logger.debug("on_update(): self.modified → %s", True, extra={"event.action": "on_update"})
+            logger.debug("<<< Exiting on_update()", extra={"event.action": "on_update"})
 
         super().__init__(initial, on_update)
+
 
 
 class NullSession(SecureCookieSession):
@@ -87,11 +99,13 @@ class NullSession(SecureCookieSession):
     """
 
     def _fail(self, *args: t.Any, **kwargs: t.Any) -> t.NoReturn:
+        logger.debug(">>> Entering _fail()", extra={"event.action": "_fail"})
         raise RuntimeError(
             "The session is unavailable because no secret "
             "key was set.  Set the secret_key on the "
             "application to something unique and secret."
         )
+        logger.debug("<<< Exiting _fail()", extra={"event.action": "_fail"})
 
     __setitem__ = __delitem__ = clear = pop = popitem = update = setdefault = _fail
     del _fail
@@ -157,7 +171,10 @@ class SessionInterface:
 
         This creates an instance of :attr:`null_session_class` by default.
         """
-        return self.null_session_class()
+        logger.debug(">>> Entering make_null_session(app=<%s>)", type(app).__name__, extra={"event.action": "make_null_session"})
+        result = self.null_session_class()
+        logger.debug("<<< Exiting make_null_session(app=<%s>)", type(app).__name__, extra={"event.action": "make_null_session"})
+        return result
 
     def is_null_session(self, obj: object) -> bool:
         """Checks if a given object is a null session.  Null sessions are
@@ -166,10 +183,15 @@ class SessionInterface:
         This checks if the object is an instance of :attr:`null_session_class`
         by default.
         """
-        return isinstance(obj, self.null_session_class)
+        logger.debug(">>> Entering is_null_session(obj=<%s>)", type(obj).__name__, extra={"event.action": "is_null_session"})
+        result = isinstance(obj, self.null_session_class)
+        logger.debug("<<< Exiting is_null_session(obj=<%s>)", type(obj).__name__, extra={"event.action": "is_null_session"})
+        return result
 
     def get_cookie_name(self, app: Flask) -> str:
         """The name of the session cookie. Uses``app.config["SESSION_COOKIE_NAME"]``."""
+        logger.debug(">>> Entering get_cookie_name(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_name"})
+        logger.debug("<<< Exiting get_cookie_name(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_name"})
         return app.config["SESSION_COOKIE_NAME"]  # type: ignore[no-any-return]
 
     def get_cookie_domain(self, app: Flask) -> str | None:
@@ -182,6 +204,8 @@ class SessionInterface:
         .. versionchanged:: 2.3
             Not set by default, does not fall back to ``SERVER_NAME``.
         """
+        logger.debug(">>> Entering get_cookie_domain(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_domain"})
+        logger.debug("<<< Exiting get_cookie_domain(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_domain"})
         return app.config["SESSION_COOKIE_DOMAIN"]  # type: ignore[no-any-return]
 
     def get_cookie_path(self, app: Flask) -> str:
@@ -190,6 +214,8 @@ class SessionInterface:
         config var if it's set, and falls back to ``APPLICATION_ROOT`` or
         uses ``/`` if it's ``None``.
         """
+        logger.debug(">>> Entering get_cookie_path(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_path"})
+        logger.debug("<<< Exiting get_cookie_path(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_path"})
         return app.config["SESSION_COOKIE_PATH"] or app.config["APPLICATION_ROOT"]  # type: ignore[no-any-return]
 
     def get_cookie_httponly(self, app: Flask) -> bool:
@@ -197,12 +223,16 @@ class SessionInterface:
         currently just returns the value of the ``SESSION_COOKIE_HTTPONLY``
         config var.
         """
+        logger.debug(">>> Entering get_cookie_httponly(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_httponly"})
+        logger.debug("<<< Exiting get_cookie_httponly(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_httponly"})
         return app.config["SESSION_COOKIE_HTTPONLY"]  # type: ignore[no-any-return]
 
     def get_cookie_secure(self, app: Flask) -> bool:
         """Returns True if the cookie should be secure.  This currently
         just returns the value of the ``SESSION_COOKIE_SECURE`` setting.
         """
+        logger.debug(">>> Entering get_cookie_secure(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_secure"})
+        logger.debug("<<< Exiting get_cookie_secure(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_secure"})
         return app.config["SESSION_COOKIE_SECURE"]  # type: ignore[no-any-return]
 
     def get_cookie_samesite(self, app: Flask) -> str | None:
@@ -210,6 +240,8 @@ class SessionInterface:
         ``SameSite`` attribute. This currently just returns the value of
         the :data:`SESSION_COOKIE_SAMESITE` setting.
         """
+        logger.debug(">>> Entering get_cookie_samesite(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_samesite"})
+        logger.debug("<<< Exiting get_cookie_samesite(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_samesite"})
         return app.config["SESSION_COOKIE_SAMESITE"]  # type: ignore[no-any-return]
 
     def get_cookie_partitioned(self, app: Flask) -> bool:
@@ -218,6 +250,8 @@ class SessionInterface:
 
         .. versionadded:: 3.1
         """
+        logger.debug(">>> Entering get_cookie_partitioned(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_partitioned"})
+        logger.debug("<<< Exiting get_cookie_partitioned(app=<%s>)", type(app).__name__, extra={"event.action": "get_cookie_partitioned"})
         return app.config["SESSION_COOKIE_PARTITIONED"]  # type: ignore[no-any-return]
 
     def get_expiration_time(self, app: Flask, session: SessionMixin) -> datetime | None:
@@ -226,8 +260,10 @@ class SessionInterface:
         default implementation returns now + the permanent session
         lifetime configured on the application.
         """
+        logger.debug(">>> Entering get_expiration_time(app=<%s>,session=<%s>)", type(app).__name__, type(session).__name__, extra={"event.action": "get_expiration_time"})
         if session.permanent:
             return datetime.now(timezone.utc) + app.permanent_session_lifetime
+        logger.debug("<<< Exiting get_expiration_time(app=<%s>,session=<%s>)", type(app).__name__, type(session).__name__, extra={"event.action": "get_expiration_time"})
         return None
 
     def should_set_cookie(self, app: Flask, session: SessionMixin) -> bool:
@@ -241,7 +277,9 @@ class SessionInterface:
 
         .. versionadded:: 0.11
         """
+        logger.debug(">>> Entering should_set_cookie(app=<%s>,session=<%s>)", type(app).__name__, type(session).__name__, extra={"event.action": "should_set_cookie"})
 
+        logger.debug("<<< Exiting should_set_cookie(app=<%s>,session=<%s>)", type(app).__name__, type(session).__name__, extra={"event.action": "should_set_cookie"})
         return session.modified or (
             session.permanent and app.config["SESSION_REFRESH_EACH_REQUEST"]
         )
@@ -258,15 +296,19 @@ class SessionInterface:
         context will fall back to using :meth:`make_null_session`
         in this case.
         """
+        logger.debug(">>> Entering open_session(app=<%s>,request=<%s>)", type(app).__name__, type(request).__name__, extra={"event.action": "open_session"})
+        logger.debug("<<< Exiting open_session(app=<%s>,request=<%s>)", type(app).__name__, type(request).__name__, extra={"event.action": "open_session"})
         raise NotImplementedError()
 
     def save_session(
         self, app: Flask, session: SessionMixin, response: Response
     ) -> None:
+        logger.debug(">>> Entering save_session(app=<%s>,session=<%s>,response=<%s>)", type(app).__name__, type(session).__name__, type(response).__name__, extra={"event.action": "save_session"})
         """This is called at the end of each request, after generating
         a response, before removing the request context. It is skipped
         if :meth:`is_null_session` returns ``True``.
         """
+        logger.debug("<<< Exiting save_session(app=<%s>,session=<%s>,response=<%s>)", type(app).__name__, type(session).__name__, type(response).__name__, extra={"event.action": "save_session"})
         raise NotImplementedError()
 
 
@@ -278,7 +320,10 @@ def _lazy_sha1(string: bytes = b"") -> t.Any:
     SHA-1, in which case the import and use as a default would fail before the
     developer can configure something else.
     """
-    return hashlib.sha1(string)
+    logger.debug(">>> Entering _lazy_sha1(string=<%s>)", type(string).__name__, extra={"event.action": "_lazy_sha1"})
+    result = hashlib.sha1(string)
+    logger.debug("<<< Exiting _lazy_sha1(string=<%s>)", type(string).__name__, extra={"event.action": "_lazy_sha1"})
+    return result
 
 
 class SecureCookieSessionInterface(SessionInterface):
@@ -301,6 +346,7 @@ class SecureCookieSessionInterface(SessionInterface):
     session_class = SecureCookieSession
 
     def get_signing_serializer(self, app: Flask) -> URLSafeTimedSerializer | None:
+        logger.debug(">>> Entering get_signing_serializer(app=<%s>)", type(app).__name__, extra={"event.action": "get_signing_serializer"})
         if not app.secret_key:
             return None
 
@@ -310,7 +356,7 @@ class SecureCookieSessionInterface(SessionInterface):
             keys.extend(fallbacks)
 
         keys.append(app.secret_key)  # itsdangerous expects current key at top
-        return URLSafeTimedSerializer(
+        result = URLSafeTimedSerializer(
             keys,  # type: ignore[arg-type]
             salt=self.salt,
             serializer=self.serializer,
@@ -319,9 +365,12 @@ class SecureCookieSessionInterface(SessionInterface):
                 "digest_method": self.digest_method,
             },
         )
+        logger.debug("<<< Exiting get_signing_serializer(app=<%s>)", type(app).__name__, extra={"event.action": "get_signing_serializer"})
+        return result
 
     def open_session(self, app: Flask, request: Request) -> SecureCookieSession | None:
         s = self.get_signing_serializer(app)
+        logger.debug("open_session(app=<%s>,request=<%s>): s → <%s>", type(app).__name__, type(request).__name__, type(s).__name__, extra={"event.action": "open_session"})
         if s is None:
             return None
         val = request.cookies.get(self.get_cookie_name(app))
@@ -332,18 +381,26 @@ class SecureCookieSessionInterface(SessionInterface):
             data = s.loads(val, max_age=max_age)
             return self.session_class(data)
         except BadSignature:
+            logger.error("Exception in open_session(app=<%s>,request=<%s>): BadSignature", type(app).__name__, type(request).__name__, extra={"event.action": "open_session", "event.category": "process"})
             return self.session_class()
 
     def save_session(
         self, app: Flask, session: SessionMixin, response: Response
     ) -> None:
         name = self.get_cookie_name(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): name → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(name).__name__, extra={"event.action": "save_session"})
         domain = self.get_cookie_domain(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): domain → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(domain).__name__, extra={"event.action": "save_session"})
         path = self.get_cookie_path(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): path → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(path).__name__, extra={"event.action": "save_session"})
         secure = self.get_cookie_secure(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): secure → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(secure).__name__, extra={"event.action": "save_session"})
         partitioned = self.get_cookie_partitioned(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): partitioned → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(partitioned).__name__, extra={"event.action": "save_session"})
         samesite = self.get_cookie_samesite(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): samesite → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(samesite).__name__, extra={"event.action": "save_session"})
         httponly = self.get_cookie_httponly(app)
+        logger.debug("save_session(app=<%s>,session=<%s>,response=<%s>): httponly → <%s>", type(app).__name__, type(session).__name__, type(response).__name__, type(httponly).__name__, extra={"event.action": "save_session"})
 
         # Add a "Vary: Cookie" header if the session was accessed at all.
         if session.accessed:

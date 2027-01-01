@@ -10,6 +10,8 @@ from werkzeug.wrappers import Response as ResponseBase
 from . import json
 from .globals import current_app
 from .helpers import _split_blueprint_path
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from werkzeug.routing import Rule
@@ -77,17 +79,22 @@ class Request(RequestBase):
         .. versionchanged:: 0.6
             This is configurable through Flask config.
         """
+        logger.debug(">>> Entering max_content_length()", extra={"event.action": "max_content_length"})
         if self._max_content_length is not None:
             return self._max_content_length
 
         if not current_app:
             return super().max_content_length
 
+        logger.debug("<<< Exiting max_content_length()", extra={"event.action": "max_content_length"})
         return current_app.config["MAX_CONTENT_LENGTH"]  # type: ignore[no-any-return]
 
     @max_content_length.setter
     def max_content_length(self, value: int | None) -> None:
+        logger.debug(">>> Entering max_content_length(value=%s)", value, extra={"event.action": "max_content_length", "logrite.value": value})
         self._max_content_length = value
+        logger.debug("max_content_length(value=%s): self._max_content_length → %s", value, value, extra={"event.action": "max_content_length", "logrite.value": value})
+        logger.debug("<<< Exiting max_content_length(value=%s)", value, extra={"event.action": "max_content_length", "logrite.value": value})
 
     @property
     def max_form_memory_size(self) -> int | None:
@@ -104,17 +111,22 @@ class Request(RequestBase):
         .. versionchanged:: 3.1
             This is configurable through Flask config.
         """
+        logger.debug(">>> Entering max_form_memory_size()", extra={"event.action": "max_form_memory_size"})
         if self._max_form_memory_size is not None:
             return self._max_form_memory_size
 
         if not current_app:
             return super().max_form_memory_size
 
+        logger.debug("<<< Exiting max_form_memory_size()", extra={"event.action": "max_form_memory_size"})
         return current_app.config["MAX_FORM_MEMORY_SIZE"]  # type: ignore[no-any-return]
 
     @max_form_memory_size.setter
     def max_form_memory_size(self, value: int | None) -> None:
+        logger.debug(">>> Entering max_form_memory_size(value=%s)", value, extra={"event.action": "max_form_memory_size", "logrite.value": value})
         self._max_form_memory_size = value
+        logger.debug("max_form_memory_size(value=%s): self._max_form_memory_size → %s", value, value, extra={"event.action": "max_form_memory_size", "logrite.value": value})
+        logger.debug("<<< Exiting max_form_memory_size(value=%s)", value, extra={"event.action": "max_form_memory_size", "logrite.value": value})
 
     @property  # type: ignore[override]
     def max_form_parts(self) -> int | None:
@@ -131,17 +143,22 @@ class Request(RequestBase):
         .. versionchanged:: 3.1
             This is configurable through Flask config.
         """
+        logger.debug(">>> Entering max_form_parts()", extra={"event.action": "max_form_parts"})
         if self._max_form_parts is not None:
             return self._max_form_parts
 
         if not current_app:
             return super().max_form_parts
 
+        logger.debug("<<< Exiting max_form_parts()", extra={"event.action": "max_form_parts"})
         return current_app.config["MAX_FORM_PARTS"]  # type: ignore[no-any-return]
 
     @max_form_parts.setter
     def max_form_parts(self, value: int | None) -> None:
+        logger.debug(">>> Entering max_form_parts(value=%s)", value, extra={"event.action": "max_form_parts", "logrite.value": value})
         self._max_form_parts = value
+        logger.debug("max_form_parts(value=%s): self._max_form_parts → %s", value, value, extra={"event.action": "max_form_parts", "logrite.value": value})
+        logger.debug("<<< Exiting max_form_parts(value=%s)", value, extra={"event.action": "max_form_parts", "logrite.value": value})
 
     @property
     def endpoint(self) -> str | None:
@@ -153,9 +170,11 @@ class Request(RequestBase):
         This in combination with :attr:`view_args` can be used to
         reconstruct the same URL or a modified URL.
         """
+        logger.debug(">>> Entering endpoint()", extra={"event.action": "endpoint"})
         if self.url_rule is not None:
             return self.url_rule.endpoint  # type: ignore[no-any-return]
 
+        logger.debug("<<< Exiting endpoint()", extra={"event.action": "endpoint"})
         return None
 
     @property
@@ -170,11 +189,13 @@ class Request(RequestBase):
         created with. It may have been nested, or registered with a
         different name.
         """
+        logger.debug(">>> Entering blueprint()", extra={"event.action": "blueprint"})
         endpoint = self.endpoint
 
         if endpoint is not None and "." in endpoint:
             return endpoint.rpartition(".")[0]
 
+        logger.debug("<<< Exiting blueprint()", extra={"event.action": "blueprint"})
         return None
 
     @property
@@ -187,15 +208,20 @@ class Request(RequestBase):
 
         .. versionadded:: 2.0.1
         """
+        logger.debug(">>> Entering blueprints()", extra={"event.action": "blueprints"})
         name = self.blueprint
+        logger.debug("blueprints(): name → <%s>", type(name).__name__, extra={"event.action": "blueprints"})
 
         if name is None:
             return []
 
-        return _split_blueprint_path(name)
+        result = _split_blueprint_path(name)
+        logger.debug("<<< Exiting blueprints()", extra={"event.action": "blueprints"})
+        return result
 
     def _load_form_data(self) -> None:
         super()._load_form_data()
+        logger.debug(">>> Entering _load_form_data()", extra={"event.action": "_load_form_data"})
 
         # In debug mode we're replacing the files multidict with an ad-hoc
         # subclass that raises a different error for key errors.
@@ -208,11 +234,16 @@ class Request(RequestBase):
             from .debughelpers import attach_enctype_error_multidict
 
             attach_enctype_error_multidict(self)
+            logger.debug("<<< Exiting _load_form_data()", extra={"event.action": "_load_form_data"})
 
     def on_json_loading_failed(self, e: ValueError | None) -> t.Any:
+        logger.debug(">>> Entering on_json_loading_failed(e=<%s>)", type(e).__name__, extra={"event.action": "on_json_loading_failed"})
         try:
-            return super().on_json_loading_failed(e)
+            result = super().on_json_loading_failed(e)
+            logger.debug("<<< Exiting on_json_loading_failed(e=<%s>)", type(e).__name__, extra={"event.action": "on_json_loading_failed"})
+            return result
         except BadRequest as ebr:
+            logger.error("Exception in on_json_loading_failed(e=<%s>): <%s>", type(e).__name__, type(ebr).__name__, extra={"event.action": "on_json_loading_failed", "event.category": "process"})
             if current_app and current_app.debug:
                 raise
 
@@ -250,8 +281,11 @@ class Response(ResponseBase):
         See :attr:`~werkzeug.wrappers.Response.max_cookie_size` in
         Werkzeug's docs.
         """
+        logger.debug(">>> Entering max_cookie_size()", extra={"event.action": "max_cookie_size"})
         if current_app:
             return current_app.config["MAX_COOKIE_SIZE"]  # type: ignore[no-any-return]
 
         # return Werkzeug's default when not in an app context
-        return super().max_cookie_size
+        result = super().max_cookie_size
+        logger.debug("<<< Exiting max_cookie_size()", extra={"event.action": "max_cookie_size"})
+        return result

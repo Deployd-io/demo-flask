@@ -7,6 +7,7 @@ import typing as t
 from werkzeug.local import LocalProxy
 
 from .globals import request
+_logrite_logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from .sansio.app import App
@@ -22,9 +23,11 @@ def wsgi_errors_stream() -> t.TextIO:
     can't import this directly, you can refer to it as
     ``ext://flask.logging.wsgi_errors_stream``.
     """
+    _logrite_logger.debug(">>> Entering wsgi_errors_stream()", extra={"event.action": "wsgi_errors_stream"})
     if request:
         return request.environ["wsgi.errors"]  # type: ignore[no-any-return]
 
+    _logrite_logger.debug("<<< Exiting wsgi_errors_stream()", extra={"event.action": "wsgi_errors_stream"})
     return sys.stderr
 
 

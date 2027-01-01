@@ -55,6 +55,8 @@ from werkzeug.http import parse_date
 
 from ..json import dumps
 from ..json import loads
+import logging
+logger = logging.getLogger(__name__)
 
 
 class JSONTag:
@@ -68,26 +70,38 @@ class JSONTag:
 
     def __init__(self, serializer: TaggedJSONSerializer) -> None:
         """Create a tagger for the given serializer."""
+        logger.debug(">>> Entering __init__(serializer=<%s>)", type(serializer).__name__, extra={"event.action": "__init__"})
         self.serializer = serializer
+        logger.debug("__init__(serializer=<%s>): self.serializer → <%s>", type(serializer).__name__, type(serializer).__name__, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__(serializer=<%s>)", type(serializer).__name__, extra={"event.action": "__init__"})
 
     def check(self, value: t.Any) -> bool:
         """Check if the given value should be tagged by this tag."""
+        logger.debug(">>> Entering check(value=<%s>)", type(value).__name__, extra={"event.action": "check"})
+        logger.debug("<<< Exiting check(value=<%s>)", type(value).__name__, extra={"event.action": "check"})
         raise NotImplementedError
 
     def to_json(self, value: t.Any) -> t.Any:
         """Convert the Python object to an object that is a valid JSON type.
         The tag will be added later."""
+        logger.debug(">>> Entering to_json(value=<%s>)", type(value).__name__, extra={"event.action": "to_json"})
+        logger.debug("<<< Exiting to_json(value=<%s>)", type(value).__name__, extra={"event.action": "to_json"})
         raise NotImplementedError
 
     def to_python(self, value: t.Any) -> t.Any:
         """Convert the JSON representation back to the correct type. The tag
         will already be removed."""
+        logger.debug(">>> Entering to_python(value=<%s>)", type(value).__name__, extra={"event.action": "to_python"})
+        logger.debug("<<< Exiting to_python(value=<%s>)", type(value).__name__, extra={"event.action": "to_python"})
         raise NotImplementedError
 
     def tag(self, value: t.Any) -> dict[str, t.Any]:
         """Convert the value to a valid JSON type and add the tag structure
         around it."""
-        return {self.key: self.to_json(value)}
+        logger.debug(">>> Entering tag(value=<%s>)", type(value).__name__, extra={"event.action": "tag"})
+        result = {self.key: self.to_json(value)}
+        logger.debug("<<< Exiting tag(value=<%s>)", type(value).__name__, extra={"event.action": "tag"})
+        return result
 
 
 class TagDict(JSONTag):
@@ -109,10 +123,12 @@ class TagDict(JSONTag):
 
     def to_json(self, value: t.Any) -> t.Any:
         key = next(iter(value))
+        logger.warning("to_json(value=<%s>): key → <%s>", type(value).__name__, type(key).__name__, extra={"event.action": "to_json"})
         return {f"{key}__": self.serializer.tag(value[key])}
 
     def to_python(self, value: t.Any) -> t.Any:
         key = next(iter(value))
+        logger.warning("to_python(value=<%s>): key → <%s>", type(value).__name__, type(key).__name__, extra={"event.action": "to_python"})
         return {key[:-2]: value[key]}
 
 
@@ -247,11 +263,13 @@ class TaggedJSONSerializer:
     ]
 
     def __init__(self) -> None:
+        logger.debug(">>> Entering __init__()", extra={"event.action": "__init__"})
         self.tags: dict[str, JSONTag] = {}
         self.order: list[JSONTag] = []
 
         for cls in self.default_tags:
             self.register(cls)
+            logger.debug("<<< Exiting __init__()", extra={"event.action": "__init__"})
 
     def register(
         self,
@@ -259,6 +277,7 @@ class TaggedJSONSerializer:
         force: bool = False,
         index: int | None = None,
     ) -> None:
+        logger.debug(">>> Entering register(tag_class=<%s>,force=%s,index=%s)", type(tag_class).__name__, force, index, extra={"event.action": "register", "logrite.force": force, "logrite.index": index})
         """Register a new tag with this serializer.
 
         :param tag_class: tag class to register. Will be instantiated with this
@@ -273,7 +292,9 @@ class TaggedJSONSerializer:
             not true.
         """
         tag = tag_class(self)
+        logger.debug("register(tag_class=<%s>,force=%s,index=%s): tag → <%s>", type(tag_class).__name__, force, index, type(tag).__name__, extra={"event.action": "register", "logrite.force": force, "logrite.index": index})
         key = tag.key
+        logger.warning("register(tag_class=<%s>,force=%s,index=%s): key → <%s>", type(tag_class).__name__, force, index, type(key).__name__, extra={"event.action": "register", "logrite.force": force, "logrite.index": index})
 
         if key:
             if not force and key in self.tags:
@@ -285,6 +306,7 @@ class TaggedJSONSerializer:
             self.order.append(tag)
         else:
             self.order.insert(index, tag)
+            logger.debug("<<< Exiting register(tag_class=<%s>,force=%s,index=%s)", type(tag_class).__name__, force, index, extra={"event.action": "register", "logrite.force": force, "logrite.index": index})
 
     def tag(self, value: t.Any) -> t.Any:
         """Convert a value to a tagged representation if necessary."""
@@ -296,6 +318,7 @@ class TaggedJSONSerializer:
 
     def untag(self, value: dict[str, t.Any]) -> t.Any:
         """Convert a tagged representation back to the original type."""
+        logger.debug(">>> Entering untag(value=<%s>)", type(value).__name__, extra={"event.action": "untag"})
         if len(value) != 1:
             return value
 
@@ -304,24 +327,35 @@ class TaggedJSONSerializer:
         if key not in self.tags:
             return value
 
-        return self.tags[key].to_python(value[key])
+        result = self.tags[key].to_python(value[key])
+        logger.debug("<<< Exiting untag(value=<%s>)", type(value).__name__, extra={"event.action": "untag"})
+        return result
 
     def _untag_scan(self, value: t.Any) -> t.Any:
+        logger.debug(">>> Entering _untag_scan(value=<%s>)", type(value).__name__, extra={"event.action": "_untag_scan"})
         if isinstance(value, dict):
             # untag each item recursively
             value = {k: self._untag_scan(v) for k, v in value.items()}
+            logger.debug("_untag_scan(value=<%s>): value → <%s>", type(value).__name__, type(value).__name__, extra={"event.action": "_untag_scan"})
             # untag the dict itself
             value = self.untag(value)
         elif isinstance(value, list):
             # untag each item recursively
             value = [self._untag_scan(item) for item in value]
 
+        logger.debug("<<< Exiting _untag_scan(value=<%s>)", type(value).__name__, extra={"event.action": "_untag_scan"})
         return value
 
     def dumps(self, value: t.Any) -> str:
         """Tag the value and dump it to a compact JSON string."""
-        return dumps(self.tag(value), separators=(",", ":"))
+        logger.debug(">>> Entering dumps(value=<%s>)", type(value).__name__, extra={"event.action": "dumps"})
+        result = dumps(self.tag(value), separators=(",", ":"))
+        logger.debug("<<< Exiting dumps(value=<%s>)", type(value).__name__, extra={"event.action": "dumps"})
+        return result
 
     def loads(self, value: str) -> t.Any:
         """Load data from a JSON string and deserialized any tagged objects."""
-        return self._untag_scan(loads(value))
+        logger.debug(">>> Entering loads(value=<%s>)", type(value).__name__, extra={"event.action": "loads"})
+        result = self._untag_scan(loads(value))
+        logger.debug("<<< Exiting loads(value=<%s>)", type(value).__name__, extra={"event.action": "loads"})
+        return result

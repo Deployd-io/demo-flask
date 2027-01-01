@@ -8,6 +8,8 @@ from werkzeug.routing import RequestRedirect
 from .blueprints import Blueprint
 from .globals import _cv_app
 from .sansio.app import App
+import logging
+logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
     from .sansio.scaffold import Scaffold
@@ -26,7 +28,9 @@ class DebugFilesKeyError(KeyError, AssertionError):
     """
 
     def __init__(self, request: Request, key: str) -> None:
+        logger.debug(">>> Entering __init__(request=<%s>,key=<%s>)", type(request).__name__, type(key).__name__, extra={"event.action": "__init__"})
         form_matches = request.form.getlist(key)
+        logger.debug("__init__(request=<%s>,key=<%s>): form_matches → <%s>", type(request).__name__, type(key).__name__, type(form_matches).__name__, extra={"event.action": "__init__"})
         buf = [
             f"You tried to access the file {key!r} in the request.files"
             " dictionary but it does not exist. The mimetype for the"
@@ -37,11 +41,14 @@ class DebugFilesKeyError(KeyError, AssertionError):
         ]
         if form_matches:
             names = ", ".join(repr(x) for x in form_matches)
+            logger.debug("__init__(request=<%s>,key=<%s>): names → <%s>", type(request).__name__, type(key).__name__, type(names).__name__, extra={"event.action": "__init__"})
             buf.append(
                 "\n\nThe browser instead transmitted some file names. "
                 f"This was submitted: {names}"
             )
         self.msg = "".join(buf)
+        logger.debug("__init__(request=<%s>,key=<%s>): self.msg → <%s>", type(request).__name__, type(key).__name__, type(self.msg).__name__, extra={"event.action": "__init__"})
+        logger.debug("<<< Exiting __init__(request=<%s>,key=<%s>)", type(request).__name__, type(key).__name__, extra={"event.action": "__init__"})
 
     def __str__(self) -> str:
         return self.msg
@@ -55,6 +62,7 @@ class FormDataRoutingRedirect(AssertionError):
     """
 
     def __init__(self, request: Request) -> None:
+        logger.debug(">>> Entering __init__(request=<%s>)", type(request).__name__, extra={"event.action": "__init__"})
         exc = request.routing_exception
         assert isinstance(exc, RequestRedirect)
         buf = [
@@ -76,6 +84,7 @@ class FormDataRoutingRedirect(AssertionError):
             "This exception is only raised in debug mode."
         )
         super().__init__("".join(buf))
+        logger.debug("<<< Exiting __init__(request=<%s>)", type(request).__name__, extra={"event.action": "__init__"})
 
 
 def attach_enctype_error_multidict(request: Request) -> None:
@@ -85,13 +94,20 @@ def attach_enctype_error_multidict(request: Request) -> None:
     :param request: The request to patch.
     :meta private:
     """
+    logger.debug(">>> Entering attach_enctype_error_multidict(request=<%s>)", type(request).__name__, extra={"event.action": "attach_enctype_error_multidict"})
     oldcls = request.files.__class__
 
+    logger.debug("<<< Exiting attach_enctype_error_multidict(request=<%s>)", type(request).__name__, extra={"event.action": "attach_enctype_error_multidict"})
     class newcls(oldcls):  # type: ignore[valid-type, misc]
+        logger.error("Exception in attach_enctype_error_multidict(request=<%s>)", type(request).__name__, extra={"event.action": "attach_enctype_error_multidict", "event.category": "process"})
         def __getitem__(self, key: str) -> t.Any:
+            logger.debug(">>> Entering __getitem__(key=<%s>)", type(key).__name__, extra={"event.action": "__getitem__"})
             try:
-                return super().__getitem__(key)
+                result = super().__getitem__(key)
+                logger.debug("<<< Exiting __getitem__(key=<%s>)", type(key).__name__, extra={"event.action": "__getitem__"})
+                return result
             except KeyError as e:
+                logger.error("Exception in __getitem__(key=<%s>): <%s>", type(key).__name__, type(e).__name__, extra={"event.action": "__getitem__", "event.category": "process"})
                 if key not in request.form:
                     raise
 
@@ -105,6 +121,7 @@ def attach_enctype_error_multidict(request: Request) -> None:
 
 
 def _dump_loader_info(loader: BaseLoader) -> t.Iterator[str]:
+    logger.debug(">>> Entering _dump_loader_info(loader=<%s>)", type(loader).__name__, extra={"event.action": "_dump_loader_info"})
     yield f"class: {type(loader).__module__}.{type(loader).__name__}"
     for key, value in sorted(loader.__dict__.items()):
         if key.startswith("_"):
@@ -119,6 +136,7 @@ def _dump_loader_info(loader: BaseLoader) -> t.Iterator[str]:
         elif not isinstance(value, (str, int, float, bool)):
             continue
         yield f"{key}: {value!r}"
+        logger.debug("<<< Exiting _dump_loader_info(loader=<%s>)", type(loader).__name__, extra={"event.action": "_dump_loader_info"})
 
 
 def explain_template_loading_attempts(
@@ -132,6 +150,7 @@ def explain_template_loading_attempts(
         ]
     ],
 ) -> None:
+    logger.debug(">>> Entering explain_template_loading_attempts(app=<%s>,template=<%s>,attempts=<%s>)", type(app).__name__, type(template).__name__, type(attempts).__name__, extra={"event.action": "explain_template_loading_attempts"})
     """This should help developers understand what failed"""
     info = [f"Locating template {template!r}:"]
     total_found = 0
@@ -176,4 +195,5 @@ def explain_template_loading_attempts(
         info.append("  Maybe you did not place a template in the right folder?")
         info.append("  See https://flask.palletsprojects.com/blueprints/#templates")
 
+    logger.debug("<<< Exiting explain_template_loading_attempts(app=<%s>,template=<%s>,attempts=<%s>)", type(app).__name__, type(template).__name__, type(attempts).__name__, extra={"event.action": "explain_template_loading_attempts"})
     app.logger.info("\n".join(info))
